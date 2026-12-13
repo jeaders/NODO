@@ -26,6 +26,8 @@ type Props = {
   onUploadClick: () => void;
   onRefresh: () => void;
   showToast: (message: string) => void;
+  onRequestScreen: (device: ApiDevice) => void;
+  onDropFiles: (files: FileList | null) => void;
 };
 
 export function OverviewSection({
@@ -47,6 +49,8 @@ export function OverviewSection({
   onUploadClick,
   onRefresh,
   showToast,
+  onRequestScreen,
+  onDropFiles,
 }: Props) {
   const showNetworkWarning =
     Boolean(serverInfo) &&
@@ -128,7 +132,11 @@ export function OverviewSection({
             </button>
             <button
               className="secondary-button"
-              onClick={screen.isScreenSharing ? screen.stopScreenShare : screen.startScreenShare}
+              onClick={() =>
+                screen.isScreenSharing
+                  ? screen.stopScreenShare()
+                  : void screen.startScreenShare()
+              }
             >
               {screen.isScreenSharing ? <VideoOff size={16} /> : <Video size={16} />}
               {screen.isScreenSharing ? "Interrompi Schermo" : "Condividi Mio Schermo"}
@@ -170,7 +178,12 @@ export function OverviewSection({
       </section>
 
       <section className="workspace-grid">
-        <RemoteScreenCard screen={screen} selectedDevice={selectedDevice} thisDeviceKey={thisDeviceKey} />
+        <RemoteScreenCard
+          screen={screen}
+          selectedDevice={selectedDevice}
+          thisDeviceKey={thisDeviceKey}
+          onDropFiles={onDropFiles}
+        />
         <DeviceListCard
           devices={devices}
           thisDeviceKey={thisDeviceKey}
@@ -181,6 +194,9 @@ export function OverviewSection({
           onRename={onRenameDevice}
           onRemove={onRemoveDevice}
           onShare={onShare}
+          onRequestScreen={onRequestScreen}
+          pendingRequestKey={screen.pendingRequestKey}
+          activeRemoteKey={screen.activeRemoteKey}
         />
       </section>
 

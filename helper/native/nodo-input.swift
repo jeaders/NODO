@@ -207,6 +207,20 @@ func handle(_ dict: [String: Any]) {
             postKey(0, down: false, flags: [])
         }
 
+    case "releaseall":
+        // Il viewer ha smesso di controllare (toggle, Esc, perdita di focus):
+        // rilascia pulsanti e modificatori, altrimenti restano premuti sul remoto.
+        for buttonIndex in pressed.sorted() {
+            let upType: CGEventType = buttonIndex == 2 ? .rightMouseUp : (buttonIndex == 1 ? .otherMouseUp : .leftMouseUp)
+            postMouse(upType, p, mouseButton(buttonIndex))
+        }
+        pressed.removeAll()
+        for code in ["ControlLeft", "AltLeft", "ShiftLeft", "MetaLeft", "ControlRight", "AltRight", "ShiftRight", "MetaRight"] {
+            if let virtualKey = keyCodes[code] {
+                postKey(virtualKey, down: false, flags: [])
+            }
+        }
+
     default:
         break
     }

@@ -118,7 +118,18 @@ fi
 # L'helper muove mouse e tastiera reali: senza, il controllo remoto si ferma
 # dentro la pagina NODO. Lo avviamo insieme al server, se è installato.
 start_helper() {
-    [ -d "$PROJECT_DIR/helper/node_modules" ] || return 0
+    # Prima si saltava in silenzio: "controllo limitato alla pagina" senza
+    # che nessuno capisse perché. Se manca, installalo (una volta sola).
+    if [ ! -d "$PROJECT_DIR/helper/node_modules" ]; then
+        echo "Helper non installato: installo le sue dipendenze..."
+        npm --prefix "$PROJECT_DIR/helper" install || {
+            echo "ERRORE installazione helper (vedi log sopra). Il controllo remoto vero non sarà disponibile."
+            return 0
+        }
+    fi
+    if [ "$(uname -s)" = "Darwin" ] && [ ! -x "$PROJECT_DIR/helper/nodo-input" ]; then
+        bash "$PROJECT_DIR/helper/build-native.sh" || echo "ERRORE compilazione iniettore nativo (vedi sopra)."
+    fi
     if curl -s --max-time 1 http://127.0.0.1:8899/health >/dev/null 2>&1; then
         echo "Helper input nativo già attivo su 127.0.0.1:8899."
         return 0

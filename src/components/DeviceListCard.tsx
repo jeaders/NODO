@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Trash2, Volume2 } from "lucide-react";
+import { MonitorPlay, Pencil, Plus, Trash2, Volume2 } from "lucide-react";
 import type { ApiDevice } from "@/lib/client/types";
 import { deviceAccent, deviceIcon } from "@/lib/client/format";
 
@@ -27,6 +27,9 @@ type Props = {
   onRename: (device: ApiDevice) => void;
   onRemove: (device: ApiDevice) => void;
   onShare: () => void;
+  onRequestScreen?: (device: ApiDevice) => void;
+  pendingRequestKey?: string | null;
+  activeRemoteKey?: string | null;
 };
 
 export function DeviceListCard({
@@ -39,6 +42,9 @@ export function DeviceListCard({
   onRename,
   onRemove,
   onShare,
+  onRequestScreen,
+  pendingRequestKey,
+  activeRemoteKey,
 }: Props) {
   const others = devices.filter((device) => device.deviceKey !== thisDeviceKey);
 
@@ -87,6 +93,28 @@ export function DeviceListCard({
               <div className="device-action-col">
                 {!isThis && (
                   <>
+                    {onRequestScreen && (
+                      <button
+                        className="mini-action-btn"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRequestScreen(device);
+                        }}
+                        disabled={
+                          pendingRequestKey === device.deviceKey ||
+                          activeRemoteKey === device.deviceKey
+                        }
+                        title={
+                          activeRemoteKey === device.deviceKey
+                            ? "Stai già guardando questo schermo"
+                            : pendingRequestKey === device.deviceKey
+                              ? "Richiesta inviata: in attesa che accetti"
+                              : "Chiedi di vedere e controllare questo schermo"
+                        }
+                      >
+                        <MonitorPlay size={13} />
+                      </button>
+                    )}
                     <button
                       className="mini-action-btn"
                       onClick={(event) => {

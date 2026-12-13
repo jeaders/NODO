@@ -183,6 +183,16 @@ export default function HomePage() {
     [screen],
   );
 
+  const handleRequestScreen = useCallback(
+    (device: ApiDevice) => {
+      // Seleziono anche il dispositivo: i comandi e l'upload mirato seguono
+      // il computer di cui sto chiedendo lo schermo.
+      setSelectedDeviceId(device.id);
+      void screen.requestScreenFrom(device);
+    },
+    [screen],
+  );
+
   const handleUploadClick = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
@@ -272,6 +282,8 @@ export default function HomePage() {
               onUploadClick={handleUploadClick}
               onRefresh={refresh}
               showToast={showToast}
+              onRequestScreen={handleRequestScreen}
+              onDropFiles={handleDropFiles}
             />
           )}
 
@@ -298,6 +310,9 @@ export default function HomePage() {
               onBeep={handleBeepDevice}
               onMessage={handleMessageDevice}
               onRenameThisDevice={handleRenameThisDevice}
+              onRequestScreen={handleRequestScreen}
+              pendingRequestKey={screen.pendingRequestKey}
+              activeRemoteKey={screen.activeRemoteKey}
             />
           )}
 

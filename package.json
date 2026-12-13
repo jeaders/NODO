@@ -19,6 +19,7 @@
     "start:https": "tsx https-proxy.ts",
     "helper": "npm --prefix helper start",
     "helper:install": "npm --prefix helper install && bash helper/build-native.sh",
+    "helper:start": "bash scripts/helper-start.sh",
     "server": "./start-server.sh",
     "server:stop": "./stop-server.sh",
     "cert": "./scripts/gen-cert.sh",

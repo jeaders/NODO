@@ -1,6 +1,6 @@
 "use client";
 
-import { Monitor, Pencil, Search, Send, Share2, Volume2 } from "lucide-react";
+import { Monitor, MonitorPlay, Pencil, Search, Send, Share2, Volume2 } from "lucide-react";
 import type { ApiDevice } from "@/lib/client/types";
 import { deviceAccent, deviceIcon, formatRelativeTime } from "@/lib/client/format";
 
@@ -14,6 +14,9 @@ type Props = {
   onBeep: (device: ApiDevice) => void;
   onMessage: (device: ApiDevice) => void;
   onRenameThisDevice: () => void;
+  onRequestScreen?: (device: ApiDevice) => void;
+  pendingRequestKey?: string | null;
+  activeRemoteKey?: string | null;
 };
 
 export function DevicesSection({
@@ -26,6 +29,9 @@ export function DevicesSection({
   onBeep,
   onMessage,
   onRenameThisDevice,
+  onRequestScreen,
+  pendingRequestKey,
+  activeRemoteKey,
 }: Props) {
   return (
     <section className="page-section">
@@ -118,6 +124,23 @@ export function DevicesSection({
                   </button>
                 ) : (
                   <>
+                    {onRequestScreen && (
+                      <button
+                        onClick={() => onRequestScreen(device)}
+                        disabled={
+                          pendingRequestKey === device.deviceKey ||
+                          activeRemoteKey === device.deviceKey
+                        }
+                        title="Chiedi di vedere e controllare questo schermo (deve accettare)"
+                      >
+                        <MonitorPlay size={13} />
+                        {activeRemoteKey === device.deviceKey
+                          ? "In visione"
+                          : pendingRequestKey === device.deviceKey
+                            ? "Richiesta inviata…"
+                            : "Guarda schermo"}
+                      </button>
+                    )}
                     <button onClick={() => onBeep(device)} title="Fai suonare">
                       <Volume2 size={13} /> Beep
                     </button>

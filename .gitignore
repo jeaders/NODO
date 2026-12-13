@@ -13,6 +13,7 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+helper/token.txt
 *.pem
 *.key
 *.srl
@@ -28,6 +29,9 @@ data/
 .helper.pid
 # binario compilato dall'helper (si ricrea con helper/build-native.sh)
 helper/nodo-input
+
+# sito di presentazione locale (non va su GitHub: si pubblica a parte)
+website/
 
 # sistema
 .DS_Store

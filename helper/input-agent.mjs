@@ -22,19 +22,39 @@ const PRIVATE_ORIGIN =
   /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/i;
 
 const TOKEN_FILE = join(dirname(HERE), "data", "nodo-token");
+const TOKEN_HELPER_FILE = join(HERE, "token.txt");
 
 function loadToken() {
   const fromEnv = process.env.NODO_TOKEN?.trim();
   if (fromEnv) return fromEnv;
-  try {
-    const stored = readFileSync(TOKEN_FILE, "utf8").trim();
-    return stored || null;
-  } catch {
-    return null;
+  const candidates = [
+    process.env.NODO_TOKEN_FILE?.trim() ? join(process.env.NODO_TOKEN_FILE.trim()) : null,
+    TOKEN_FILE,
+    TOKEN_HELPER_FILE,
+  ].filter(Boolean);
+  for (const file of candidates) {
+    try {
+      const stored = readFileSync(file, "utf8").trim();
+      if (stored) return stored;
+    } catch {
+      // prova il percorso successivo
+    }
   }
+  return null;
 }
 
-const APP_TOKEN = loadToken();
+// Il token va RICARICATO, non letto una volta all'avvio: su un PC client
+// l'helper parte prima ancora di conoscere il token (arriva dal link di
+// accoppiamento); con la lettura una-tantum rifiutava ogni input per sempre.
+let cachedToken = null;
+let cachedTokenAt = 0;
+function currentToken() {
+  const now = Date.now();
+  if (cachedToken !== null && now - cachedTokenAt < 2000) return cachedToken;
+  cachedToken = loadToken();
+  cachedTokenAt = now;
+  return cachedToken;
+}
 
 function isAllowedOrigin(origin) {
   if (typeof origin !== "string" || origin.length === 0) return false;
@@ -42,16 +62,23 @@ function isAllowedOrigin(origin) {
 }
 
 function tokenMatches(req) {
-  if (!APP_TOKEN) return false;
+  const expected = currentToken();
+  if (!expected) return false;
   const provided = req.headers["x-nodo-token"];
   if (typeof provided !== "string") return false;
   const a = Buffer.from(provided);
-  const b = Buffer.from(APP_TOKEN);
+  const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function applyCors(req, res) {
   const origin = req.headers.origin;
+  // Niente Origin = client non-browser (curl, script locali): non è un
+  // contesto web, quindi niente CORS/whitelist — ma /input e /selftest
+  // restano protetti dal token. Prima i curl del README davano 403.
+  // Con Origin presente (browser) vale la whitelist delle reti private:
+  // è quella che ferma i siti malevoli via DNS-rebinding.
+  if (typeof origin !== "string" || origin.length === 0) return true;
   if (!isAllowedOrigin(origin)) return false;
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
@@ -171,6 +198,16 @@ async function applyWithNut(payload) {
     case "text":
       if (payload.text) await keyboard.type(String(payload.text)).catch(() => {});
       break;
+    case "releaseall":
+      // Chi esce dal controllo (toggle, Esc, perdita di focus) rilascia qui
+      // pulsanti e modificatori: senza, sul remoto restano premuti.
+      for (const name of NUT_BUTTONS) {
+        try { await mouse.releaseButton(Button[name]); } catch { /* già rilasciato */ }
+      }
+      for (const name of ["LeftControl", "RightControl", "LeftAlt", "RightAlt", "LeftShift", "RightShift", "LeftSuper", "RightSuper"]) {
+        try { await keyboard.releaseKey(Key[name]); } catch { /* già rilasciato */ }
+      }
+      break;
     default:
       break;
   }
@@ -279,6 +316,9 @@ const server = http.createServer(async (req, res) => {
       JSON.stringify({
         ok: true,
         ready,
+        // Solo un booleano: dice se l'helper può accettare input, senza
+        // mai esporre il token vero e proprio.
+        hasToken: Boolean(currentToken()),
         backend: IS_MAC ? "coregraphics" : "nut.js",
         screen: { width: screenW, height: screenH },
       }),
@@ -329,10 +369,11 @@ const server = http.createServer(async (req, res) => {
 // l'app capisce che l'helper c'è anche mentre sta compilando o caricando.
 server.listen(PORT, "127.0.0.1", async () => {
   console.log(`[NODO-HELPER] In ascolto su http://127.0.0.1:${PORT}`);
-  if (!APP_TOKEN) {
+  if (!currentToken()) {
     console.warn(
-      "[NODO-HELPER] Nessun token trovato: /input rifiuterà tutte le richieste. " +
-        "Avvia prima il server NODO (crea data/nodo-token) oppure imposta NODO_TOKEN.",
+      "[NODO-HELPER] Nessun token trovato (per ora): /input rifiuterà le richieste. " +
+        "Avvia prima il server NODO (crea data/nodo-token), imposta NODO_TOKEN, " +
+        "oppure crea data/nodo-token con il token del link condiviso. Il token viene riletto periodicamente.",
     );
   }
   try {

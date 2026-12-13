@@ -61,6 +61,8 @@ export type RemoteInputPayload = {
   deltaX?: number;
   deltaY?: number;
   deltaZ?: number;
+  /** Per l'evento "text": stringa da digitare tale e quale (layout indipendente). */
+  text?: string;
 };
 
 export type RemoteCommandType = "alert" | "beep" | "openUrl" | "clipboard";

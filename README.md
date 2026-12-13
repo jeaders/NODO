@@ -37,10 +37,17 @@ da aprire. Tutto in casa tua, senza cloud e senza account.
 
 - **File veri, non finti.** Gli upload finiscono in `data/uploads/` e si scaricano in
   streaming: nessun blob nel database, nessun file caricato per intero in memoria.
-- **Schermo remoto via WebRTC.** Condivisione dello schermo peer-to-peer con controllo
-  tramite mouse e tastiera, tastiera virtuale per i caratteri speciali.
-- **Input di sistema reale.** Un piccolo helper locale (`helper/input-agent.mjs`) muove il
-  mouse vero del PC remoto, non solo il cursore dentro la pagina.
+- **Schermo remoto via WebRTC, in entrambi i sensi.** Condividi il tuo schermo, oppure
+  chiedi di vedere quello di un altro PC da un pulsante sulla sua scheda: lui accetta con
+  un click (il browser non permette la cattura senza consenso) e parte la sessione.
+  Controllo mouse/tastiera, trascinamento, scorciatoie, tastiera virtuale per i caratteri
+  speciali, **Esc per uscire dal controllo** e disconnessione pulita da entrambi i lati.
+- **Input di sistema reale.** Un piccolo helper locale (`helper/input-agent.mjs`), da
+  avviare su **ogni** PC da controllare, muove il mouse vero: non solo il cursore dentro
+  la pagina. Se manca, chi guarda vede lo schermo ma capisce subito perché non controlla.
+- **File sul PC remoto.** Trascina un file sul video dello schermo remoto per inviarlo
+  (finisce tra i file condivisi del server, scaricabile dall'altro PC); per gestire i file
+  già presenti sul PC remoto basta controllarlo e aprire Finder/Esplora Risorse.
 - **Aggiornamenti in tempo reale con SSE.** Un solo stream apre dispositivi, file e
   segnali: niente polling ogni secondo.
 - **Accesso con token condiviso.** Le API di lettura e scrittura richiedono un token;
@@ -297,12 +304,15 @@ curl -H "X-Nodo-Token: $TOKEN" -o scaricato.zip https://localhost:3443/api/files
 | `npm run db:generate` | nuova migrazione SQL in `drizzle/` dallo schema |
 | `npm run cert` | crea la CA locale (se manca) e rigenera il certificato TLS con gli IP correnti |
 | `npm run cert:trust` | installa la CA nel portachiavi di macOS (una volta sola) |
-| `npm run helper` / `helper:install` | helper di input nativo |
+| `npm run helper` / `helper:install` | helper di input nativo (avvio manuale / installazione) |
+| `npm run helper:start` | helper standalone per i PC controllati che non sono il server (token guidato) |
 | `npm run lint` / `typecheck` | ESLint e TypeScript |
 
 Per avviare e fermare tutto con un doppio clic, senza terminale: su **macOS**
 `Avvia-NODO.command` e `Ferma-NODO.command` (Finder apre il Terminale), su **Linux**
-`Avvia-Server.desktop` e `Ferma-Server.desktop`.
+`Avvia-Server.desktop` e `Ferma-Server.desktop`. Solo l'helper (PC controllati diversi
+dal server): `Avvia-Helper.command` / `Avvia-Helper.desktop`, su Windows
+`.\scripts\helper-start.ps1`.
 
 ## Database e migrazioni
 
@@ -322,10 +332,26 @@ verificabili puoi mettere `DATABASE_SSL_REJECT_UNAUTHORIZED=false`; il default �
 Il browser non può muovere il mouse di sistema: serve un piccolo processo locale, che
 `npm run server` avvia **da solo** insieme al proxy (e `npm run server:stop` ferma).
 
+**Ma l'helper va avviato su OGNI PC da controllare.** Il server sta su una macchina sola:
+sugli altri PC apri solo il browser, quindi lì l'helper non parte da solo e chi guarda
+quello schermo non muove nessun mouse vero. Su quei PC usa il launcher dedicato —
+doppio clic su **`Avvia-Helper.command`** (macOS) / **`Avvia-Helper.desktop`** (Linux),
+oppure su Windows:
+
+```powershell
+.\scripts\helper-start.ps1
+```
+
 ```bash
 npm run helper:install  # dipendenze + compilazione dell'iniettore nativo
+npm run helper:start    # helper standalone ovunque (chiede il token se manca)
 npm run helper          # solo se lo vuoi avviare a mano, su http://127.0.0.1:8899
 ```
+
+Il launcher chiede il token una volta sola (quello dopo `?token=` nel link condiviso),
+lo salva in `data/nodo-token` (permessi `600`) e riavvia tutto da sé al giro dopo.
+L'helper rilegge il token periodicamente: se lo incolli mentre è già avviato,
+funziona senza riavvio. Per fermarlo: `kill "$(cat .helper.pid)"`.
 
 Su **macOS** l'iniezione usa un binario CoreGraphics scritto per NODO
 (`helper/native/nodo-input.swift`, compilato da `helper/build-native.sh`): nut.js non è
@@ -389,9 +415,12 @@ precedente: `npm run server:stop`, poi riavvia.
 Serve HTTPS (o `localhost`) e il permesso di *Registrazione schermo* su macOS. Su Firefox
 `getDisplayMedia` richiede una versione recente.
 
-**Il mouse remoto non si muove.**
-L'helper non è avviato o manca il permesso Accessibilità. Verifica con
-`curl http://127.0.0.1:8899/health`.
+**Il mouse remoto non si muove, ma lo schermo si vede.**
+Nella maggior parte dei casi l'helper non è avviato **sul PC che sta condividendo**
+(il server lo avvia solo sulla sua macchina): avvia lì `Avvia-Helper.command` /
+`npm run helper:start`. Chi guarda se ne accorge dal banner sul video.
+Verifica sullo stesso PC: `curl http://127.0.0.1:8899/health` (`hasToken` deve essere `true`)
+e poi `curl -s -H "X-Nodo-Token: $(cat data/nodo-token)" http://127.0.0.1:8899/selftest`.
 
 **Tutto risponde 401.**
 Token assente o cambiato: apri il link con `?token=…`, oppure cancella il cookie e
@@ -411,7 +440,13 @@ Se metti NODO dietro un altro proxy, disabilita il buffering sulle risposte
 
 - Pensato per la **LAN**: non c'è un server TURN, quindi fuori dalla rete (NAT simmetrico)
   il video può non connettersi.
-- Certificato self-signed: nessuna CA, avviso a ogni nuovo dispositivo.
+- Certificato firmato dalla CA locale di NODO: finché non la installi su un PC,
+  il suo browser mostra un avviso (una volta sola per PC, vedi sopra).
+- **Niente accesso unattended** stile TeamViewer con password: il browser impone che
+  a ogni sessione qualcuno sul PC condiviso scelga schermo e confermi. La richiesta
+  remota ("Guarda schermo") riduce tutto a un click Accetta, ma non si può aggirare.
+- Una scheda vede uno schermo remoto alla volta: se un secondo PC condivide, la vista
+  passa a quello (la sessione precedente resta attiva e si può riprendere).
 - Due schede sullo stesso computer condividono lo stesso `deviceKey` (stesso dispositivo).
 - L'upload passa dal multipart di Next: il file viene bufferizzato dal framework prima di
   essere scritto su disco.

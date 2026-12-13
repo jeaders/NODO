@@ -52,12 +52,26 @@ export async function POST(request: Request) {
     }
 
     // I comandi remoti possono aprire un URL: solo http/https.
+    // Azioni ammesse: whitelist esplicita, così un payload arbitrario non
+    // può inventarsi comandi nuovi lato client.
     if (type === "cmd") {
+      const ALLOWED_CMD_ACTIONS = new Set([
+        "alert",
+        "beep",
+        "openUrl",
+        "clipboard",
+        "requestScreen",
+        "screenDeclined",
+        "bye",
+      ]);
       let parsed: { action?: unknown; url?: unknown } = {};
       try {
         parsed = JSON.parse(payloadText) as { action?: unknown; url?: unknown };
       } catch {
         return Response.json({ error: "Payload del comando non valido" }, { status: 400 });
+      }
+      if (typeof parsed.action !== "string" || !ALLOWED_CMD_ACTIONS.has(parsed.action)) {
+        return Response.json({ error: "Azione del comando non ammessa" }, { status: 400 });
       }
       if (parsed.action === "openUrl" && !isHttpUrl(parsed.url)) {
         return Response.json(

@@ -1,7 +1,7 @@
 "use client";
 
-import { Maximize2, MousePointer2, Video } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Maximize2, MousePointer2, ScreenShare, UploadCloud, Video, VideoOff, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiDevice } from "@/lib/client/types";
 import type { ScreenShareState } from "@/hooks/useScreenShare";
 import { VirtualKeyboard } from "@/components/VirtualKeyboard";
@@ -10,17 +10,28 @@ type Props = {
   screen: ScreenShareState;
   selectedDevice: ApiDevice | null;
   thisDeviceKey: string;
+  /** Trascina file sul video remoto per enviarli (upload verso il server NODO). */
+  onDropFiles?: (files: FileList | null) => void;
 };
 
-export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Props) {
+export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDropFiles }: Props) {
   const canCommand = Boolean(selectedDevice) && selectedDevice?.deviceKey !== thisDeviceKey;
+  const otherDevice =
+    selectedDevice && selectedDevice.deviceKey !== thisDeviceKey ? selectedDevice : null;
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [dragOverRemote, setDragOverRemote] = useState(false);
 
   // Gli elementi <video> vivono qui; lo hook WebRTC li usa per lo stream.
   useEffect(() => {
     screen.registerVideos(localVideoRef.current, remoteVideoRef.current);
   }, [screen, screen.isScreenSharing, screen.isViewingRemote]);
+
+  const requestPending = Boolean(
+    otherDevice && screen.pendingRequestKey === otherDevice.deviceKey,
+  );
+  const alreadyViewingOther =
+    Boolean(otherDevice) && screen.activeRemoteKey === otherDevice?.deviceKey;
 
   return (
     <div className="card remote-card">
@@ -40,7 +51,8 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
             )}
           </div>
           <p>
-            Cattura dello schermo del browser tramite <code>getDisplayMedia</code>.
+            Cattura dello schermo del browser tramite <code>getDisplayMedia</code>. Chi guarda
+            può chiedere lo schermo con un click: l&apos;altro PC deve accettare.
           </p>
         </div>
       </div>
@@ -51,43 +63,87 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
         </div>
       )}
 
+      {screen.incomingRequest && (
+        <div className="helper-status-row" role="alert">
+          <ScreenShare size={14} />
+          <span>
+            <strong>{screen.incomingRequest.deviceName}</strong> chiede di vedere il tuo schermo.
+          </span>
+          <button className="primary-button small" onClick={() => void screen.acceptIncomingRequest()}>
+            Accetta e condividi
+          </button>
+          <button className="mini-btn" onClick={() => void screen.declineIncomingRequest()}>
+            Rifiuta
+          </button>
+        </div>
+      )}
+
       <div className="video-viewport">
         {screen.isScreenSharing && (
           <div className="video-player-wrap">
             <span className="video-tag">Mio Schermo in Trasmissione</span>
+            <button
+              className="fullscreen-toggle"
+              onClick={() => screen.stopScreenShare()}
+              title="Ferma la condivisione del mio schermo"
+            >
+              <VideoOff size={16} />
+            </button>
             <video ref={localVideoRef} autoPlay playsInline muted className="actual-video" />
           </div>
         )}
 
         {screen.isViewingRemote && (
-          <div className={`video-player-wrap ${screen.isFullScreen ? "fullscreen-mode" : ""}`}>
+          <div
+            className={`video-player-wrap ${screen.isFullScreen ? "fullscreen-mode" : ""}`}
+            onDragOver={(event) => {
+              if (!onDropFiles) return;
+              event.preventDefault();
+              setDragOverRemote(true);
+            }}
+            onDragLeave={() => setDragOverRemote(false)}
+            onDrop={(event) => {
+              setDragOverRemote(false);
+              if (!onDropFiles) return;
+              event.preventDefault();
+              onDropFiles(event.dataTransfer.files);
+            }}
+          >
             <span className="video-tag">
-              Schermo Remoto Connesso
+              Schermo di {screen.activeRemoteName ?? "computer remoto"}
               {screen.isControllingRemote && (
                 <span className="live-pill">
                   <i /> CONTROLLO ATTIVO
                 </span>
               )}
-              <button
-                className="fullscreen-toggle"
-                onClick={() => screen.setIsFullScreen(!screen.isFullScreen)}
-                title={screen.isFullScreen ? "Esci dall’ingrandimento" : "Schermo intero"}
-              >
-                <Maximize2 size={16} />
-              </button>
-              <button
-                className="fullscreen-toggle"
-                onClick={screen.toggleRemoteControl}
-                title={
-                  screen.isControllingRemote
-                    ? "Blocca il controllo remoto"
-                    : "Controlla lo schermo remoto"
-                }
-                style={{ right: "50px" }}
-              >
-                <MousePointer2 size={16} />
-              </button>
             </span>
+            <button
+              className="fullscreen-toggle"
+              onClick={() => screen.setIsFullScreen(!screen.isFullScreen)}
+              title={screen.isFullScreen ? "Esci dall’ingrandimento" : "Schermo intero"}
+            >
+              <Maximize2 size={16} />
+            </button>
+            <button
+              className="fullscreen-toggle"
+              onClick={screen.toggleRemoteControl}
+              title={
+                screen.isControllingRemote
+                  ? "Blocca il controllo remoto (Esc)"
+                  : "Controlla lo schermo remoto (mouse e tastiera veri)"
+              }
+              style={{ right: "50px" }}
+            >
+              <MousePointer2 size={16} />
+            </button>
+            <button
+              className="fullscreen-toggle"
+              onClick={() => screen.disconnectRemote()}
+              title="Disconnetti lo schermo remoto"
+              style={{ right: "90px" }}
+            >
+              <X size={16} />
+            </button>
             {/* autoPlay + muted: senza, Chrome blocca la riproduzione e
                 l'overlay "clicca per riprodurre" copriva il video, bloccando
                 anche il passaggio del mouse verso il controllo remoto. */}
@@ -105,6 +161,18 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
                 Clicca per riprodurre lo schermo
               </button>
             )}
+            {dragOverRemote && (
+              <div className="video-play-overlay" aria-hidden="true">
+                <UploadCloud size={18} /> Rilascia per inviare i file a{" "}
+                {screen.activeRemoteName ?? "questo computer"}
+              </div>
+            )}
+            {screen.isControllingRemote && screen.remoteHelperUp === false && (
+              <div className="video-play-overlay" aria-hidden="true">
+                L&apos;altro PC non ha l&apos;helper nativo attivo: vedi lo schermo ma non lo
+                controlli finché non lo avvii anche lì (Avvia-Helper).
+              </div>
+            )}
             {screen.isControllingRemote && (
               <VirtualKeyboard onSend={screen.sendVirtualKey} />
             )}
@@ -117,12 +185,25 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
             <strong>Nessuno schermo attivo in questo momento</strong>
             <span>
               Clicca su <b>&quot;Condividi Mio Schermo&quot;</b> per trasmettere il desktop di questo
-              PC agli altri computer.
+              PC, oppure chiedi di vedere lo schermo di un altro computer: dovrà accettare.
             </span>
             <div className="video-placeholder-actions">
-              <button className="primary-button small" onClick={screen.startScreenShare}>
+              <button className="primary-button small" onClick={() => void screen.startScreenShare()}>
                 <Video size={14} /> Condividi Mio Schermo
               </button>
+              {otherDevice && (
+                <button
+                  className="secondary-button small"
+                  onClick={() => void screen.requestScreenFrom(otherDevice)}
+                  disabled={requestPending || alreadyViewingOther}
+                  title="L'altro computer deve accettare la richiesta"
+                >
+                  <ScreenShare size={14} />
+                  {requestPending
+                    ? `Richiesta inviata a ${otherDevice.name}…`
+                    : `Guarda schermo di ${otherDevice.name}`}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -134,7 +215,7 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
           <span>
             {screen.nativeHelperUp === null && "Verifica helper nativo…"}
             {screen.nativeHelperUp === true && screen.nativeHelperTrusted !== false && (
-              "Helper nativo ATTIVO — mouse e tastiera reali"
+              "Helper nativo ATTIVO su questo PC — chi guarda il mio schermo può muovere mouse e tastiera veri"
             )}
             {screen.nativeHelperUp === true && screen.nativeHelperTrusted === false && (
               <>
@@ -144,7 +225,7 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey }: Prop
               </>
             )}
             {screen.nativeHelperUp === false &&
-              "Helper nativo non attivo — controllo limitato alla pagina (riavvia il server: lo avvia lui)"}
+              "Helper nativo NON attivo su questo PC: se qualcuno guarda il mio schermo, il suo mouse non si muove. Avvia «Avvia-Helper» su questa macchina (lo fa anche «npm run server» su quella del server)."}
           </span>
         </div>
         <strong>
