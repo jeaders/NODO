@@ -81,6 +81,9 @@ EXPECTED_VER="$(grep -o 'EXPECTED_HELPER_VERSION = "[^"]*"' src/lib/client/api.t
 check "Versione helper allineata all'app (helper $HELPER_VER, atteso $EXPECTED_VER)" \
     test "$HELPER_VER" = "$EXPECTED_VER"
 
+check "File token presente su disco dopo l'avvio" \
+    test -s data/nodo-token
+
 TOKEN="$(tr -d '\n' < data/nodo-token 2>/dev/null || true)"
 if [ -n "$TOKEN" ]; then
     check "Pairing con token (cookie) da rete" \

@@ -8,17 +8,32 @@ const COOKIE_NAME = "nodo_token";
 const MIN_TOKEN_LENGTH = 16;
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-let cachedToken: string | null = null;
+// Cache su globalThis (chiave simbolica condivisa): Next può caricare questo
+// modulo in due copie separate (instrumentation e route handler) nello stesso
+// processo; una variabile normale darebbe due cache diverse e, a file
+// cancellato, una genererebbe un token nuovo mentre l'altra crede al vecchio.
+const TOKEN_CACHE_KEY = Symbol.for("nodo.appToken");
+type TokenGlobal = { [TOKEN_CACHE_KEY]?: string | null };
+function readCachedToken(): string | null {
+  return (globalThis as TokenGlobal)[TOKEN_CACHE_KEY] ?? null;
+}
+function writeCachedToken(token: string | null): void {
+  (globalThis as TokenGlobal)[TOKEN_CACHE_KEY] = token;
+}
 
-function createToken(): string {
-  const token = randomBytes(24).toString("base64url");
+function persistToken(token: string): void {
   try {
     mkdirSync(DATA_DIR, { recursive: true });
     writeFileSync(TOKEN_FILE, `${token}\n`, { mode: 0o600 });
-    console.log(`[NODO] Nuovo token di accesso salvato in ${TOKEN_FILE}`);
   } catch (error) {
     console.warn("[NODO] Impossibile salvare il token su disco:", error);
   }
+}
+
+function createToken(): string {
+  const token = randomBytes(24).toString("base64url");
+  persistToken(token);
+  console.log(`[NODO] Nuovo token di accesso salvato in ${TOKEN_FILE}`);
   return token;
 }
 
@@ -28,11 +43,22 @@ function createToken(): string {
  * 2. data/nodo-token (generato al primo avvio)
  */
 export function getAppToken(): string {
-  if (cachedToken) return cachedToken;
-
   const fromEnv = process.env.NODO_TOKEN?.trim();
   if (fromEnv && fromEnv.length >= MIN_TOKEN_LENGTH) {
-    cachedToken = fromEnv;
+    // Token da ambiente: il file non serve (l'helper può usare NODO_TOKEN).
+    writeCachedToken(fromEnv);
+    return fromEnv;
+  }
+
+  const cachedToken = readCachedToken();
+  if (cachedToken) {
+    // Se il file è stato cancellato a server acceso, riscrivilo con lo
+    // STESSO token in cache: l'helper legge il file a ogni richiesta e
+    // senza, da quel momento in poi, rifiutava ogni input in silenzio.
+    if (!existsSync(TOKEN_FILE)) {
+      persistToken(cachedToken);
+      console.log("[NODO] File token ripristinato da quello in memoria (stesso token).");
+    }
     return cachedToken;
   }
 
@@ -40,7 +66,7 @@ export function getAppToken(): string {
     if (existsSync(TOKEN_FILE)) {
       const stored = readFileSync(TOKEN_FILE, "utf8").trim();
       if (stored.length >= MIN_TOKEN_LENGTH) {
-        cachedToken = stored;
+        writeCachedToken(stored);
         return stored;
       }
     }
@@ -48,8 +74,9 @@ export function getAppToken(): string {
     console.warn("[NODO] Impossibile leggere il token salvato:", error);
   }
 
-  cachedToken = createToken();
-  return cachedToken;
+  const created = createToken();
+  writeCachedToken(created);
+  return created;
 }
 
 function safeEqual(a: string, b: string): boolean {
