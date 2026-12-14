@@ -86,16 +86,23 @@ due browser (quando la rete lo permette), quindi non consuma banda del server.
 
 ## Avvio rapido
 
+Sul PC che farà da **server** (basta un PC acceso della rete), tre comandi:
+
 ```bash
 git clone https://github.com/jeaders/localsharefile.git
 cd localsharefile
 
 npm install
-cp .env.example .env       # inserisci DATABASE_URL
-npm run db:migrate         # tabelle, indici, migrazione dei vecchi blob su disco
-
-npm run server             # build se serve, certificato TLS, proxy HTTPS, apre il browser
+cp .env.example .env       # dentro .env metti DATABASE_URL (PostgreSQL: Neon, Supabase o locale)
+npm run server             # tutto il resto lo fa lui
 ```
+
+`npm run server` fa tutto da solo al primo avvio: installa ciò che manca,
+costruisce l'app, crea schema e indici del database (`db:migrate` è
+idempotente, e viene riverificato a ogni avvio), genera o aggiorna il
+certificato TLS, avvia proxy HTTPS e helper, e apre il browser su questo PC
+(dove l'accoppiamento è automatico). `npm run db:migrate` resta disponibile
+a mano, ma non è un passo obbligatorio dell'installazione.
 
 `npm run server` stampa gli indirizzi della rete:
 
@@ -106,7 +113,25 @@ npm run server             # build se serve, certificato TLS, proxy HTTPS, apre 
   - https://192.168.1.68:3443
 ```
 
-Per fermare tutto: `npm run server:stop`.
+Per fermare tutto: `npm run server:stop`. Il PC server deve restare acceso
+con NODO in esecuzione: se lo spegni o fermi il server, gli altri dispositivi
+non vedono più niente.
+
+### Aprire NODO da telefono e dagli altri dispositivi
+
+1. **Stessa rete**: telefono/altri PC sulla stessa Wi-Fi del PC server (non 4G/5G).
+   Il server è avviato con `npm run server` oppure `npm run dev` — entrambi HTTPS.
+2. **Link con token**: su un dispositivo già accoppiato (il browser del server va da sé)
+   premi **Condividi URL** e copia il link, tipo
+   `https://192.168.1.68:3443/?token=…`. Aprirlo è ciò che accoppia il nuovo dispositivo:
+   l'indirizzo nudo senza `?token=` resta alla schermata di accoppiamento.
+3. **Avviso certificato** (prima volta): `Avanzate → Procedi` fa entrare subito.
+   Per toglierlo definitivamente installa la CA da `http://192.168.1.68:3000/ca`
+   (la pagina ha i passi per Windows, macOS, Firefox, Android e iPhone).
+4. **Solo per controllare un altro PC** (mouse/tastiera veri): su quel PC serve
+   anche l'helper — nella cartella del progetto clonato `npm run helper:start`,
+   oppure lo zip pronto di `npm run client:package`. Da telefono l'helper
+   non serve: file, comandi e visione schermo funzionano dal browser.
 
 In sviluppo, con hot reload:
 

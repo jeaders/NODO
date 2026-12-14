@@ -140,6 +140,18 @@ if cert_needs_regen; then
     "$PROJECT_DIR/scripts/gen-cert.sh" || { echo "ERRORE: generazione certificato fallita."; exit 1; }
 fi
 
+# --- Schema database ---
+# La migrazione è idempotente (crea ciò che manca, non tocca i dati): la
+# facciamo a ogni avvio così chi installa NODO non deve ricordarsi il passo
+# `npm run db:migrate` a mano. Se fallisce è quasi sempre DATABASE_URL
+# sbagliata in .env — fermarsi qui con un errore chiaro è meglio di un'app
+# che si apre ma si rompe a ogni chiamata API.
+echo "Verifica schema database..."
+npm run db:migrate || {
+    echo "ERRORE: migrazione database fallita (vedi sopra). Controlla DATABASE_URL in .env."
+    exit 1
+}
+
 # L'helper muove mouse e tastiera reali: senza, il controllo remoto si ferma
 # dentro la pagina NODO. Lo avviamo insieme al server, se è installato.
 start_helper() {
