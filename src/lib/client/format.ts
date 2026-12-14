@@ -43,6 +43,24 @@ export function deviceIcon(device: { kind: string; platform: string }): LucideIc
   return Monitor;
 }
 
+/**
+ * Quel dispositivo può trasmettere il suo schermo? I telefoni/tablet no:
+ * i loro browser non espongono getDisplayMedia alle pagine web. Lo si
+ * deduce dai dati che il dispositivo dichiara (kind/platform/userAgent):
+ * chiedere lo schermo a un telefono finiva in un banner Accetta che poi
+ * si concludeva con un errore lato telefono.
+ */
+export function deviceCanShareScreen(device: {
+  kind: string;
+  platform: string;
+  userAgent?: string | null;
+}): boolean {
+  if (device.kind === "Smartphone" || device.kind === "Tablet") return false;
+  if (device.platform === "Android" || device.platform === "iOS") return false;
+  if (device.userAgent && /Android|iPhone|iPad|Mobi/i.test(device.userAgent)) return false;
+  return true;
+}
+
 export function deviceAccent(device: { kind: string; platform: string }): string {
   if (device.platform === "macOS") return "purple";
   if (device.kind === "Smartphone") return "orange";

@@ -2,7 +2,7 @@
 
 import { Monitor, MonitorPlay, Pencil, Search, Send, Share2, Volume2 } from "lucide-react";
 import type { ApiDevice } from "@/lib/client/types";
-import { deviceAccent, deviceIcon, formatRelativeTime } from "@/lib/client/format";
+import { deviceAccent, deviceCanShareScreen, deviceIcon, formatRelativeTime } from "@/lib/client/format";
 
 type Props = {
   devices: ApiDevice[];
@@ -124,7 +124,7 @@ export function DevicesSection({
                   </button>
                 ) : (
                   <>
-                    {onRequestScreen && (
+                    {onRequestScreen && deviceCanShareScreen(device) && (
                       <button
                         onClick={() => onRequestScreen(device)}
                         disabled={

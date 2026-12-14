@@ -2,7 +2,7 @@
 
 import { MonitorPlay, Pencil, Plus, Trash2, Volume2 } from "lucide-react";
 import type { ApiDevice } from "@/lib/client/types";
-import { deviceAccent, deviceIcon } from "@/lib/client/format";
+import { deviceAccent, deviceCanShareScreen, deviceIcon } from "@/lib/client/format";
 
 export function DeviceInfoLines({ device }: { device: ApiDevice }) {
   return (
@@ -93,7 +93,7 @@ export function DeviceListCard({
               <div className="device-action-col">
                 {!isThis && (
                   <>
-                    {onRequestScreen && (
+                    {onRequestScreen && deviceCanShareScreen(device) && (
                       <button
                         className="mini-action-btn"
                         onClick={(event) => {

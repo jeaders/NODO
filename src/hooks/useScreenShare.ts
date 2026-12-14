@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EXPECTED_HELPER_VERSION, apiFetch, storedToken } from "@/lib/client/api";
-import { isHttpUrl, playRealBeep } from "@/lib/client/format";
+import { deviceCanShareScreen, isHttpUrl, playRealBeep } from "@/lib/client/format";
 import type {
   ApiDevice,
   IncomingSignal,
@@ -1132,6 +1132,10 @@ export function useScreenShare({
   const requestScreenFrom = useCallback(
     async (device: ApiDevice) => {
       if (device.deviceKey === deviceKeyRef.current) return;
+      if (!deviceCanShareScreen(device)) {
+        toastRef.current(`${device.name} non può condividere lo schermo (browser da telefono).`);
+        return;
+      }
       if (activeRemoteKeyRef.current === device.deviceKey) {
         toastRef.current(`Stai già guardando lo schermo di ${device.name}`);
         return;

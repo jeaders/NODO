@@ -4,6 +4,7 @@ import { Maximize2, MousePointer2, ScreenShare, UploadCloud, Video, VideoOff, X 
 import { useEffect, useRef, useState } from "react";
 import type { ApiDevice } from "@/lib/client/types";
 import type { ScreenShareState } from "@/hooks/useScreenShare";
+import { deviceCanShareScreen } from "@/lib/client/format";
 import { EXPECTED_HELPER_VERSION } from "@/lib/client/api";
 import { VirtualKeyboard } from "@/components/VirtualKeyboard";
 
@@ -240,7 +241,7 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
                   <Video size={14} /> Condividi Mio Schermo
                 </button>
               )}
-              {otherDevice && (
+              {otherDevice && deviceCanShareScreen(otherDevice) && (
                 <button
                   className="secondary-button small"
                   onClick={() => void screen.requestScreenFrom(otherDevice)}
