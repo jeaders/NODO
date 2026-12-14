@@ -846,15 +846,25 @@ export function useScreenShare({
 
     const releaseAll = () => sendPayload({ type: "releaseall" });
 
+    // Pointer Events unificano mouse, tocco e penna: da telefono un tap deve
+    // diventare mousedown/mouseup e un trascinamento deve muoversi solo
+    // mentre il dito è premuto. Gli eventi mouse classici da telefono non
+    // arrivano (niente hover, touchmove non li genera), quindi prima il
+    // controllo da smartphone era praticamente solo "guardare".
+    const activePointers = new Set<number>();
+
     // mousemove coalesciato a un invio per frame: senza, il data channel si
     // intasa di centinaia di eventi al secondo e il mouse remoto resta indietro.
     let moveFrame = 0;
-    let pendingMove: { x: number; y: number; ctrlKey: boolean; altKey: boolean; shiftKey: boolean } | null =
-      null;
-    const onMouseMove = (event: MouseEvent) => {
+    let pendingMove: {
+      x: number; y: number; buttons: number;
+      ctrlKey: boolean; altKey: boolean; shiftKey: boolean;
+    } | null = null;
+    const queueMove = (event: PointerEvent) => {
       pendingMove = {
         x: event.clientX,
         y: event.clientY,
+        buttons: event.buttons,
         ctrlKey: event.ctrlKey,
         altKey: event.altKey,
         shiftKey: event.shiftKey,
@@ -875,21 +885,30 @@ export function useScreenShare({
       sendInput("mousemove", move.x, move.y, move);
     };
 
-    const onMouseDown = (event: MouseEvent) => {
+    const onPointerMove = (event: PointerEvent) => {
+      // Mouse: hover incluso. Touch/penna: solo mentre il puntatore è premuto
+      // (altrimenti ogni swipe/scroll della pagina muoverebbe il mouse remoto).
+      if (event.pointerType !== "mouse" && !activePointers.has(event.pointerId)) return;
+      queueMove(event);
+    };
+    const onPointerDown = (event: PointerEvent) => {
       flushMove();
+      activePointers.add(event.pointerId);
       sendInput("mousedown", event.clientX, event.clientY, {
-        button: event.button,
+        button: event.pointerType === "mouse" ? event.button : 0,
         ctrlKey: event.ctrlKey,
         altKey: event.altKey,
         shiftKey: event.shiftKey,
       });
     };
-    // mouseup sulla WINDOW, non sul video: se rilasci il trascinamento fuori
-    // dal riquadro, sul remoto il pulsante restava premuto per sempre.
-    const onMouseUp = (event: MouseEvent) => {
+    // up/cancel sulla WINDOW, non sul video: se rilasci il trascinamento fuori
+    // dal riquadro (o il sistema annulla il tocco), sul remoto il pulsante
+    // restava premuto per sempre.
+    const onPointerUp = (event: PointerEvent) => {
       flushMove();
+      activePointers.delete(event.pointerId);
       sendInput("mouseup", event.clientX, event.clientY, {
-        button: event.button,
+        button: event.pointerType === "mouse" ? event.button : 0,
         ctrlKey: event.ctrlKey,
         altKey: event.altKey,
         shiftKey: event.shiftKey,
@@ -948,11 +967,15 @@ export function useScreenShare({
       if (document.visibilityState === "hidden") releaseAll();
     };
 
-    video.addEventListener("mousemove", onMouseMove);
-    video.addEventListener("mousedown", onMouseDown);
+    // Senza, un trascinamento da telefono fa scroll alla pagina invece di
+    // trascinare sul PC remoto (pull-to-refresh compreso).
+    video.style.touchAction = "none";
+    video.addEventListener("pointermove", onPointerMove);
+    video.addEventListener("pointerdown", onPointerDown);
     video.addEventListener("wheel", onWheel);
     video.addEventListener("contextmenu", onContextMenu);
-    window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
@@ -963,11 +986,13 @@ export function useScreenShare({
       // Uscire dal controllo (toggle, disconnessione) non deve lasciare
       // pulsanti o modificatori premuti sul PC remoto.
       releaseAll();
-      video.removeEventListener("mousemove", onMouseMove);
-      video.removeEventListener("mousedown", onMouseDown);
+      video.style.touchAction = "";
+      video.removeEventListener("pointermove", onPointerMove);
+      video.removeEventListener("pointerdown", onPointerDown);
       video.removeEventListener("wheel", onWheel);
       video.removeEventListener("contextmenu", onContextMenu);
-      window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);

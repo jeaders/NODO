@@ -22,6 +22,23 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const [dragOverRemote, setDragOverRemote] = useState(false);
+  // Dispositivo solo touch (telefono/tablet senza mouse): lì l'helper nativo
+  // non esiste e non serve — serve solo sul PC che condivide lo schermo.
+  // Mostrare "helper non attivo su questo PC" su un telefono faceva credere
+  // che il controllo fosse rotto mentre guardava normalmente.
+  const [isTouchOnly, setIsTouchOnly] = useState(false);
+  useEffect(() => {
+    const coarse = window.matchMedia("(pointer: coarse)");
+    const fine = window.matchMedia("(pointer: fine)");
+    const update = () => setIsTouchOnly(coarse.matches && !fine.matches);
+    update();
+    coarse.addEventListener?.("change", update);
+    fine.addEventListener?.("change", update);
+    return () => {
+      coarse.removeEventListener?.("change", update);
+      fine.removeEventListener?.("change", update);
+    };
+  }, []);
 
   // Gli elementi <video> vivono qui; lo hook WebRTC li usa per lo stream.
   useEffect(() => {
@@ -220,24 +237,34 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
 
       <div className="remote-controls-box">
         <div className="helper-status-row">
-          <span className={screen.nativeHelperUp ? "status-dot online" : "status-dot offline"} />
+          <span
+            className={
+              isTouchOnly
+                ? "status-dot online"
+                : screen.nativeHelperUp
+                  ? "status-dot online"
+                  : "status-dot offline"
+            }
+          />
           <span>
-            {screen.nativeHelperUp === null && "Verifica helper nativo…"}
-            {screen.nativeHelperUp === true && screen.nativeHelperTrusted !== false && (
+            {isTouchOnly &&
+              "Stai guardando da un dispositivo touch: qui l'helper non serve. Il mouse vero si muove solo se l'helper è attivo sul PC che condivide lo schermo (`npm run helper:start` oppure il pacchetto client). Tocca e trascina sul video per controllare; per scrivere usa la tastiera virtuale qui sotto."}
+            {!isTouchOnly && screen.nativeHelperUp === null && "Verifica helper nativo…"}
+            {!isTouchOnly && screen.nativeHelperUp === true && screen.nativeHelperTrusted !== false && (
               "Helper nativo ATTIVO su questo PC — chi guarda il mio schermo può muovere mouse e tastiera veri"
             )}
-            {screen.nativeHelperUp === true && screen.nativeHelperTrusted === false && (
+            {!isTouchOnly && screen.nativeHelperUp === true && screen.nativeHelperTrusted === false && (
               <>
                 Helper attivo ma <b>senza permesso Accessibilità</b>: macOS scarta i click.
                 Impostazioni di Sistema → Privacy e Sicurezza → Accessibilità, abilita il
                 terminale che avvia NODO e riavvialo.
               </>
             )}
-            {screen.nativeHelperUp === false &&
+            {!isTouchOnly && screen.nativeHelperUp === false &&
               "Helper nativo NON attivo su questo PC: se qualcuno guarda il mio schermo, il suo mouse non si muove. Esegui `npm run helper:start` su questa macchina (su quella del server lo fa già `npm run server`)."}
           </span>
         </div>
-        {screen.nativeHelperOutdated && (
+        {!isTouchOnly && screen.nativeHelperOutdated && (
           <div className="helper-status-row" role="alert">
             <span className="status-dot offline" />
             <span>

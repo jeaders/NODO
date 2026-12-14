@@ -104,8 +104,20 @@ if [ ! -x "$PROJECT_DIR/node_modules/.bin/tsx" ]; then
 fi
 
 # --- Build di produzione ---
+# Ricostruisce se il build manca OPPURE se i sorgenti sono più recenti
+# dell'ultimo build (es. dopo un aggiornamento da git): senza, il server
+# continuava a servire la versione vecchia finché qualcuno non ricordava
+# `npm run build` a mano — ed era esattamente il bug "il telefono vede
+# ancora il comportamento di ieri".
+needs_build=0
 if [ ! -f "$PROJECT_DIR/.next/BUILD_ID" ]; then
-    echo "Build di produzione assente: eseguo npm run build..."
+    needs_build=1
+elif find "$PROJECT_DIR/src" "$PROJECT_DIR/https-proxy.ts" "$PROJECT_DIR/package.json" \
+        -newer "$PROJECT_DIR/.next/BUILD_ID" -print -quit 2>/dev/null | grep -q .; then
+    needs_build=1
+fi
+if [ "$needs_build" = "1" ]; then
+    echo "Build di produzione assente o sorgenti aggiornati: eseguo npm run build..."
     npm run build || { echo "ERRORE: build non riuscita."; exit 1; }
 fi
 
