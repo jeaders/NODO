@@ -20,6 +20,7 @@
     "helper": "npm --prefix helper start",
     "helper:install": "npm --prefix helper install && bash helper/build-native.sh",
     "helper:start": "bash scripts/helper-start.sh",
+    "client:package": "bash scripts/package-client.sh",
     "server": "./start-server.sh",
     "server:stop": "./stop-server.sh",
     "cert": "./scripts/gen-cert.sh",

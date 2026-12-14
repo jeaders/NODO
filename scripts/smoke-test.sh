@@ -76,6 +76,10 @@ check "Slogan nuovo presente nella pagina servita" \
     bash -c "curl -sk --max-time 3 'https://127.0.0.1:$HTTPS_PORT/' | grep -q 'Collega tutti i tuoi PC'"
 check "Helper nativo attivo con token" \
     bash -c "curl -s --max-time 3 'http://127.0.0.1:8899/health' | grep -q '\"hasToken\":true'"
+HELPER_VER="$(curl -s --max-time 3 http://127.0.0.1:8899/health 2>/dev/null | grep -o '"version":"[^"]*"' | head -1 | cut -d'"' -f4)"
+EXPECTED_VER="$(grep -o 'EXPECTED_HELPER_VERSION = "[^"]*"' src/lib/client/api.ts | cut -d'"' -f2)"
+check "Versione helper allineata all'app (helper $HELPER_VER, atteso $EXPECTED_VER)" \
+    test "$HELPER_VER" = "$EXPECTED_VER"
 
 TOKEN="$(tr -d '\n' < data/nodo-token 2>/dev/null || true)"
 if [ -n "$TOKEN" ]; then

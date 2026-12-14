@@ -1,5 +1,12 @@
 const TOKEN_KEY = "nodo-token-v1";
 
+/**
+ * Versione del protocollo helper↔app attesa da questa build.
+ * Deve combaciare con HELPER_VERSION in helper/input-agent.mjs:
+ * l'helper standalone può restare vecchio su un PC client e l'UI lo segnala.
+ */
+export const EXPECTED_HELPER_VERSION = "1.1.0";
+
 let memoryToken: string | null = null;
 
 export function storedToken(): string | null {

@@ -4,6 +4,7 @@ import { Maximize2, MousePointer2, ScreenShare, UploadCloud, Video, VideoOff, X 
 import { useEffect, useRef, useState } from "react";
 import type { ApiDevice } from "@/lib/client/types";
 import type { ScreenShareState } from "@/hooks/useScreenShare";
+import { EXPECTED_HELPER_VERSION } from "@/lib/client/api";
 import { VirtualKeyboard } from "@/components/VirtualKeyboard";
 
 type Props = {
@@ -167,10 +168,18 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
                 {screen.activeRemoteName ?? "questo computer"}
               </div>
             )}
+            {screen.isControllingRemote && screen.remoteHelperOutdated && (
+              <div className="video-play-overlay" aria-hidden="true">
+                L&apos;helper sull&apos;altro PC è obsoleto
+                {screen.remoteHelperVersion ? ` (v${screen.remoteHelperVersion}` : ""}
+                {screen.remoteHelperVersion ? ")" : ""}: alcuni comandi potrebbero non
+                funzionare. Aggiorna con `npm run helper:start` su quel PC.
+              </div>
+            )}
             {screen.isControllingRemote && screen.remoteHelperUp === false && (
               <div className="video-play-overlay" aria-hidden="true">
                 L&apos;altro PC non ha l&apos;helper nativo attivo: vedi lo schermo ma non lo
-                controlli finché non lo avvii anche lì (Avvia-Helper).
+                controlli finché non lo avvii anche lì (`npm run helper:start`).
               </div>
             )}
             {screen.isControllingRemote && (
@@ -225,9 +234,21 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
               </>
             )}
             {screen.nativeHelperUp === false &&
-              "Helper nativo NON attivo su questo PC: se qualcuno guarda il mio schermo, il suo mouse non si muove. Avvia «Avvia-Helper» su questa macchina (lo fa anche «npm run server» su quella del server)."}
+              "Helper nativo NON attivo su questo PC: se qualcuno guarda il mio schermo, il suo mouse non si muove. Esegui `npm run helper:start` su questa macchina (su quella del server lo fa già `npm run server`)."}
           </span>
         </div>
+        {screen.nativeHelperOutdated && (
+          <div className="helper-status-row" role="alert">
+            <span className="status-dot offline" />
+            <span>
+              Helper <b>obsoleto</b> su questo PC
+              {screen.nativeHelperVersion ? <> (v{screen.nativeHelperVersion})</> : null}:
+              questa app si aspetta la v{EXPECTED_HELPER_VERSION}. Aggiorna con
+              `npm run helper:start`, altrimenti chi guarda questo schermo avrà
+              comandi che non combaciano.
+            </span>
+          </div>
+        )}
         <strong>
           Comandi Reali al computer selezionato:{" "}
           <em>{selectedDevice ? selectedDevice.name : "Nessuno"}</em>

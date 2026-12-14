@@ -6,6 +6,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PORT = 8899;
+// Versione del PROTOCOLLO helper↔app. Va tenuta allineata a
+// EXPECTED_HELPER_VERSION in src/lib/client/api.ts: se l'app vede una
+// versione diversa lo dice in UI, invece di far finta che il controllo
+// funzioni con un helper vecchio. Bump quando cambia il formato eventi.
+const HELPER_VERSION = "1.1.0";
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Iniettore nativo scritto per NODO (CoreGraphics). nut.js non è utilizzabile
 // su questa macchina: il binario precompilato viene rifiutato dalla policy di
@@ -224,7 +229,7 @@ async function handleInput(payload) {
 
 function selfTest() {
   if (!IS_MAC) {
-    return { ok: true, backend: "nut.js", trusted: true, screen: { width: screenW, height: screenH } };
+    return { ok: true, version: HELPER_VERSION, backend: "nut.js", trusted: true, screen: { width: screenW, height: screenH } };
   }
   try {
     const check = nativeCall("check");
@@ -232,6 +237,7 @@ function selfTest() {
     const trusted = Boolean(check.trusted);
     return {
       ok: trusted,
+      version: HELPER_VERSION,
       backend: "coregraphics",
       trusted,
       position,
@@ -241,7 +247,7 @@ function selfTest() {
         : "macOS: Impostazioni di Sistema > Privacy e Sicurezza > Accessibilita: abilita il terminale che avvia NODO, poi riavvia l'helper.",
     };
   } catch (error) {
-    return { ok: false, backend: "coregraphics", error: String(error?.message ?? error) };
+    return { ok: false, version: HELPER_VERSION, backend: "coregraphics", error: String(error?.message ?? error) };
   }
 }
 
@@ -316,6 +322,7 @@ const server = http.createServer(async (req, res) => {
       JSON.stringify({
         ok: true,
         ready,
+        version: HELPER_VERSION,
         // Solo un booleano: dice se l'helper può accettare input, senza
         // mai esporre il token vero e proprio.
         hasToken: Boolean(currentToken()),

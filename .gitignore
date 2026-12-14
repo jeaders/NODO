@@ -33,6 +33,13 @@ helper/nodo-input
 # sito di presentazione locale (non va su GitHub: si pubblica a parte)
 website/
 
+# pacchetto client generato (contiene il token: mai nel repo)
+dist/
+
+# artefatti di tool esterni presenti in questa cartella
+.freebuff/
+.cloud-attachments/
+
 # sistema
 .DS_Store
 Thumbs.db

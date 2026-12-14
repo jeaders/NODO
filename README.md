@@ -306,13 +306,16 @@ curl -H "X-Nodo-Token: $TOKEN" -o scaricato.zip https://localhost:3443/api/files
 | `npm run cert:trust` | installa la CA nel portachiavi di macOS (una volta sola) |
 | `npm run helper` / `helper:install` | helper di input nativo (avvio manuale / installazione) |
 | `npm run helper:start` | helper standalone per i PC controllati che non sono il server (token guidato) |
+| `npm run client:package` | genera `dist/nodo-client.zip`: helper+token+CA+launcher pronti per un PC client |
+| `npm run smoke` | test end-to-end: avvia il server, verifica porte/HTTPS/pairing/helper, ferma tutto |
 | `npm run lint` / `typecheck` | ESLint e TypeScript |
 
-Per avviare e fermare tutto con un doppio clic, senza terminale: su **macOS**
-`Avvia-NODO.command` e `Ferma-NODO.command` (Finder apre il Terminale), su **Linux**
-`Avvia-Server.desktop` e `Ferma-Server.desktop`. Solo l'helper (PC controllati diversi
-dal server): `Avvia-Helper.command` / `Avvia-Helper.desktop`, su Windows
-`.\scripts\helper-start.ps1`.
+Avvio e arresto dal terminale, nella cartella del progetto: `npm run server` /
+`./start-server.sh` e `npm run server:stop` / `./stop-server.sh` (sono gli unici
+due script di avvio: gli `npm run server` li chiamano direttamente).
+Per un PC controllato da consegnare a qualcuno che non usa il terminale,
+`npm run client:package` genera `dist/nodo-client.zip` con helper, token, CA
+e launcher a doppio clic già pronti (vedi sotto).
 
 ## Database e migrazioni
 
@@ -334,13 +337,13 @@ Il browser non può muovere il mouse di sistema: serve un piccolo processo local
 
 **Ma l'helper va avviato su OGNI PC da controllare.** Il server sta su una macchina sola:
 sugli altri PC apri solo il browser, quindi lì l'helper non parte da solo e chi guarda
-quello schermo non muove nessun mouse vero. Su quei PC usa il launcher dedicato —
-doppio clic su **`Avvia-Helper.command`** (macOS) / **`Avvia-Helper.desktop`** (Linux),
-oppure su Windows:
-
-```powershell
-.\scripts\helper-start.ps1
-```
+quello schermo non muove nessun mouse vero. Su quei PC avvialo con
+`npm run helper:start` (o, su Windows, `.\scripts\helper-start.ps1`).
+Meglio ancora: dal PC server genera il pacchetto pronto all'uso con
+`npm run client:package` → `dist/nodo-client.zip` contiene helper, token già
+inserito, CA e launcher `Avvia-Helper` a doppio clic (Mac e Windows), più il
+file `nodo.url` con il link di accesso. Lo zip contiene il token: trattalo
+come una password e consegnalo solo a chi deve usarlo.
 
 ```bash
 npm run helper:install  # dipendenze + compilazione dell'iniettore nativo
@@ -412,7 +415,7 @@ il certificato si rigenera da solo al prossimo avvio del server.
 **`https://IP:3443` non risponde, ma `localhost:3000` funziona.**
 Stai usando il dev server (`npm run dev`): serve l'app solo in HTTP e **non** accende il
 proxy HTTPS, quindi sulla 3443 non ascolta nessuno. Fermalo (`Ctrl+C`) e avvia
-`npm run server` (oppure `Avvia-NODO.command`); per sviluppare con HTTPS c'è `npm run dev:https`.
+`npm run server`; per sviluppare con HTTPS c'è `npm run dev:https`.
 Se è la 3000 a essere occupata da un altro processo, il server parte lo stesso e avvisa
 «salto il redirect su 3000»: l'app resta su `https://IP:3443`. Se invece è la 3443 a essere
 occupata, il server si ferma e lo dice, perché senza quella porta non c'è nessun NODO.
@@ -428,8 +431,7 @@ Serve HTTPS (o `localhost`) e il permesso di *Registrazione schermo* su macOS. S
 
 **Il mouse remoto non si muove, ma lo schermo si vede.**
 Nella maggior parte dei casi l'helper non è avviato **sul PC che sta condividendo**
-(il server lo avvia solo sulla sua macchina): avvia lì `Avvia-Helper.command` /
-`npm run helper:start`. Chi guarda se ne accorge dal banner sul video.
+(il server lo avvia solo sulla sua macchina): avvia lì `npm run helper:start`. Chi guarda se ne accorge dal banner sul video.
 Verifica sullo stesso PC: `curl http://127.0.0.1:8899/health` (`hasToken` deve essere `true`)
 e poi `curl -s -H "X-Nodo-Token: $(cat data/nodo-token)" http://127.0.0.1:8899/selftest`.
 

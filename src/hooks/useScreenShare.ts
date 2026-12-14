@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiFetch, storedToken } from "@/lib/client/api";
+import { EXPECTED_HELPER_VERSION, apiFetch, storedToken } from "@/lib/client/api";
 import { isHttpUrl, playRealBeep } from "@/lib/client/format";
 import type {
   ApiDevice,
@@ -83,6 +83,9 @@ export function useScreenShare({
   const [incomingRequest, setIncomingRequest] = useState<IncomingScreenRequest | null>(null);
   /** Stato dell'helper nativo sull'ALTRO PC, comunicato via data channel. */
   const [remoteHelperUp, setRemoteHelperUp] = useState<boolean | null>(null);
+  const [remoteHelperVersion, setRemoteHelperVersion] = useState<string | null>(null);
+  /** Versione del MIO helper quando /health risponde (null = non ancora rilevata). */
+  const [nativeHelperVersion, setNativeHelperVersion] = useState<string | null>(null);
   const [nativeHelperUp, setNativeHelperUp] = useState<boolean | null>(null);
   const [nativeHelperTrusted, setNativeHelperTrusted] = useState<boolean | null>(null);
   const [screenError, setScreenError] = useState<string | null>(null);
@@ -104,6 +107,7 @@ export function useScreenShare({
   const activeRemoteKeyRef = useRef<string | null>(null);
   /** Anti-spam per gli avvisi "helper giù" rimandati al viewer via canale. */
   const lastHelperNoticeRef = useRef(0);
+  const helperVersionRef = useRef<string | null>(null);
 
   const setActiveRemote = useCallback((key: string | null, name?: string | null) => {
     activeRemoteKeyRef.current = key;
@@ -113,10 +117,12 @@ export function useScreenShare({
       setIsViewingRemote(false);
       setIsControllingRemote(false);
       setRemoteHelperUp(null);
+      setRemoteHelperVersion(null);
     } else {
       setIsViewingRemote(true);
       setPendingRequestKey((pending) => (pending === key ? null : pending));
       setRemoteHelperUp(null);
+      setRemoteHelperVersion(null);
     }
   }, []);
 
@@ -173,6 +179,15 @@ export function useScreenShare({
       window.clearTimeout(timer);
       helperStateRef.current = response.ok ? "up" : "down";
       setNativeHelperUp(response.ok);
+      if (response.ok) {
+        const health = (await response.json().catch(() => null)) as { version?: string } | null;
+        const version = typeof health?.version === "string" ? health.version : null;
+        helperVersionRef.current = version;
+        setNativeHelperVersion(version);
+      } else {
+        helperVersionRef.current = null;
+        setNativeHelperVersion(null);
+      }
 
       // Su macOS l'helper può essere attivo ma senza il permesso Accessibilità:
       // in quel caso gli eventi vengono scartati dal sistema e sembra rotto.
@@ -195,6 +210,8 @@ export function useScreenShare({
       helperStateRef.current = "down";
       setNativeHelperUp(false);
       setNativeHelperTrusted(null);
+      helperVersionRef.current = null;
+      setNativeHelperVersion(null);
     }
   }, []);
 
@@ -208,7 +225,9 @@ export function useScreenShare({
     if (now - lastHelperNoticeRef.current < 5000) return;
     lastHelperNoticeRef.current = now;
     try {
-      channel.send(JSON.stringify({ type: "status", helper: up ? "up" : "down" }));
+      channel.send(
+        JSON.stringify({ type: "status", helper: up ? "up" : "down", version: helperVersionRef.current }),
+      );
     } catch {
       // canale chiuso: il viewer se ne accorge dalla disconnessione
     }
@@ -275,12 +294,14 @@ export function useScreenShare({
         const message = JSON.parse(String(event.data)) as {
           type?: string;
           helper?: string;
+          version?: string | null;
           payload?: RemoteInputPayload;
         };
         if (message.type === "input" && message.payload) {
           forwardToNativeHelper(message.payload, channel);
         } else if (message.type === "status" && (message.helper === "up" || message.helper === "down")) {
           setRemoteHelperUp(message.helper === "up");
+          setRemoteHelperVersion(typeof message.version === "string" ? message.version : null);
         }
       } catch {
         // messaggio non valido: ignorato
@@ -1094,6 +1115,14 @@ export function useScreenShare({
       .catch((error: unknown) => console.warn("[NODO] play non riuscito:", error));
   }, []);
 
+  // Helper di versione diversa da quella attesa: il protocollo eventi può
+  // non combaciare (es. manca releaseall) e il controllo sembra rotto senza
+  // un perché. L'UI lo dice in chiaro invece di lasciare indovinare.
+  const nativeHelperOutdated =
+    nativeHelperUp === true && nativeHelperVersion !== EXPECTED_HELPER_VERSION;
+  const remoteHelperOutdated =
+    remoteHelperUp === true && remoteHelperVersion !== EXPECTED_HELPER_VERSION;
+
   return {
     // stato
     isScreenSharing,
@@ -1106,6 +1135,10 @@ export function useScreenShare({
     pendingRequestKey,
     incomingRequest,
     remoteHelperUp,
+    remoteHelperVersion,
+    remoteHelperOutdated,
+    nativeHelperVersion,
+    nativeHelperOutdated,
     nativeHelperUp,
     nativeHelperTrusted,
     screenError,
