@@ -84,6 +84,10 @@ export function useScreenShare({
   /** Stato dell'helper nativo sull'ALTRO PC, comunicato via data channel. */
   const [remoteHelperUp, setRemoteHelperUp] = useState<boolean | null>(null);
   const [remoteHelperVersion, setRemoteHelperVersion] = useState<string | null>(null);
+  /** Helper sull'ALTRO PC attivo ma con eventi scartati dal sistema (macOS senza Accessibilità). */
+  const [remoteHelperTrusted, setRemoteHelperTrusted] = useState<boolean | null>(null);
+  /** Diagnosi visibile: ultimo evento di input tentato verso il canale (null = nessuno). */
+  const [lastInputInfo, setLastInputInfo] = useState<string | null>(null);
   /** Versione del MIO helper quando /health risponde (null = non ancora rilevata). */
   const [nativeHelperVersion, setNativeHelperVersion] = useState<string | null>(null);
   const [nativeHelperUp, setNativeHelperUp] = useState<boolean | null>(null);
@@ -108,6 +112,8 @@ export function useScreenShare({
   /** Anti-spam per gli avvisi "helper giù" rimandati al viewer via canale. */
   const lastHelperNoticeRef = useRef(0);
   const helperVersionRef = useRef<string | null>(null);
+  const helperTrustedRef = useRef<boolean | null>(null);
+  const lastInputNoticeRef = useRef(0);
 
   const setActiveRemote = useCallback((key: string | null, name?: string | null) => {
     activeRemoteKeyRef.current = key;
@@ -118,11 +124,15 @@ export function useScreenShare({
       setIsControllingRemote(false);
       setRemoteHelperUp(null);
       setRemoteHelperVersion(null);
+      setRemoteHelperTrusted(null);
+      setLastInputInfo(null);
     } else {
       setIsViewingRemote(true);
       setPendingRequestKey((pending) => (pending === key ? null : pending));
       setRemoteHelperUp(null);
       setRemoteHelperVersion(null);
+      setRemoteHelperTrusted(null);
+      setLastInputInfo(null);
     }
   }, []);
 
@@ -197,19 +207,28 @@ export function useScreenShare({
           const test = await fetch(`${HELPER_URL}/selftest`, {
             headers: token ? { "X-Nodo-Token": token } : {},
           });
-          if (test.ok) setNativeHelperTrusted(true);
-          else if (test.status === 503) setNativeHelperTrusted(false);
-          else setNativeHelperTrusted(null);
+          if (test.ok) {
+            setNativeHelperTrusted(true);
+            helperTrustedRef.current = true;
+          } else if (test.status === 503) {
+            setNativeHelperTrusted(false);
+            helperTrustedRef.current = false;
+          } else {
+            setNativeHelperTrusted(null);
+            helperTrustedRef.current = null;
+          }
         } catch {
           setNativeHelperTrusted(null);
         }
       } else {
         setNativeHelperTrusted(null);
+        helperTrustedRef.current = null;
       }
     } catch {
       helperStateRef.current = "down";
       setNativeHelperUp(false);
       setNativeHelperTrusted(null);
+      helperTrustedRef.current = null;
       helperVersionRef.current = null;
       setNativeHelperVersion(null);
     }
@@ -226,7 +245,12 @@ export function useScreenShare({
     lastHelperNoticeRef.current = now;
     try {
       channel.send(
-        JSON.stringify({ type: "status", helper: up ? "up" : "down", version: helperVersionRef.current }),
+        JSON.stringify({
+          type: "status",
+          helper: up ? "up" : "down",
+          version: helperVersionRef.current,
+          trusted: up ? helperTrustedRef.current : null,
+        }),
       );
     } catch {
       // canale chiuso: il viewer se ne accorge dalla disconnessione
@@ -295,6 +319,7 @@ export function useScreenShare({
           type?: string;
           helper?: string;
           version?: string | null;
+          trusted?: boolean | null;
           payload?: RemoteInputPayload;
         };
         if (message.type === "input" && message.payload) {
@@ -302,6 +327,9 @@ export function useScreenShare({
         } else if (message.type === "status" && (message.helper === "up" || message.helper === "down")) {
           setRemoteHelperUp(message.helper === "up");
           setRemoteHelperVersion(typeof message.version === "string" ? message.version : null);
+          setRemoteHelperTrusted(
+            typeof message.trusted === "boolean" ? message.trusted : null,
+          );
         }
       } catch {
         // messaggio non valido: ignorato
@@ -703,17 +731,33 @@ export function useScreenShare({
         );
         return;
       }
+      // Piattaforma per messaggi giusti: lo userAgent di iPhone/iPad contiene
+      // "Mac OS X" e faceva scattare l'avviso macOS anche su iOS.
+      const ua = navigator.userAgent;
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isMacDesktop =
+        /Macintosh/.test(ua) || (/Mac OS X/.test(ua) && !isIOS && !isAndroid);
       if (!navigator.mediaDevices?.getDisplayMedia) {
-        setScreenError("getDisplayMedia non supportato: usa Chrome, Edge o Firefox desktop recenti.");
+        setScreenError(
+          isIOS
+            ? "iPhone/iPad: Safari non espone la cattura dello schermo alle pagine web, quindi da qui non puoi condividere questo schermo. Puoi però guardare e controllare gli altri dispositivi."
+            : isAndroid
+              ? "Questo browser Android non espone la cattura dello schermo (servono Chrome recente): aggiorna Chrome e riprova. Se continua, questo browser non può condividere lo schermo."
+              : "getDisplayMedia non supportato: usa Chrome, Edge o Firefox desktop recenti.",
+        );
         return;
       }
-      if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
-        setScreenError("La condivisione schermo non è supportata su mobile: usa un desktop.");
-        return;
-      }
-      if (/Mac OS X|Macintosh/i.test(navigator.userAgent)) {
+      // Niente blocco mobile a priori: Android Chrome recente espone
+      // getDisplayMedia con il selettore di sistema; se il browser ce l'ha,
+      // proviamoci — sarà il selettore/permesso a decidere.
+      if (isMacDesktop) {
         toastRef.current(
           "macOS: nel selettore scegli l'intero schermo. Se non appare, abilita la Registrazione schermo per il browser.",
+        );
+      } else if (isAndroid) {
+        toastRef.current(
+          "Si apre il selettore di sistema Android: scegli lo schermo intero e conferma la registrazione.",
         );
       }
 
@@ -766,9 +810,11 @@ export function useScreenShare({
 
         if (failure.name === "NotAllowedError") {
           setScreenError(
-            /Mac OS X|Macintosh/i.test(navigator.userAgent)
-              ? "Permesso negato su macOS: Impostazioni di Sistema > Privacy e Sicurezza > Registrazione Schermo, abilita il browser e riprova."
-              : "Permesso di condivisione schermo negato. Riprova e conferma la selezione.",
+            isAndroid
+              ? "Permesso di registrazione negato o annullato: quando Android chiede di registrare/condividere lo schermo, tocca Consenti (o Avvia) e riprova — senza quel consenso Chrome non consegna il video."
+              : isMacDesktop
+                ? "Permesso negato su macOS: Impostazioni di Sistema > Privacy e Sicurezza > Registrazione Schermo, abilita il browser e riprova."
+                : "Permesso di condivisione schermo negato. Riprova e conferma la selezione.",
           );
         } else if (failure.name === "NotSupportedError" || failure.name === "TypeError") {
           setScreenError(`Questo browser non permette la cattura schermo. Prova da ${httpsUrl}.`);
@@ -824,6 +870,19 @@ export function useScreenShare({
 
     const sendPayload = (payload: Record<string, unknown>) => {
       const channel = findOpenChannel();
+      const type = String(payload.type ?? "");
+      const isMove = type === "mousemove";
+      const now = Date.now();
+      if (!isMove || now - lastInputNoticeRef.current > 400) {
+        lastInputNoticeRef.current = now;
+        const coords =
+          typeof payload.x === "number" && typeof payload.y === "number"
+            ? ` ${payload.x.toFixed(2)}, ${payload.y.toFixed(2)}`
+            : "";
+        setLastInputInfo(
+          channel ? `input ${type}${coords} → inviato` : `input ${type}${coords} → canale non aperto`,
+        );
+      }
       if (!channel) return;
       try {
         channel.send(JSON.stringify({ type: "input", payload }));
@@ -1162,6 +1221,8 @@ export function useScreenShare({
     remoteHelperUp,
     remoteHelperVersion,
     remoteHelperOutdated,
+    remoteHelperTrusted,
+    lastInputInfo,
     nativeHelperVersion,
     nativeHelperOutdated,
     nativeHelperUp,

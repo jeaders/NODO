@@ -193,6 +193,20 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
                 funzionare. Aggiorna con `npm run helper:start` su quel PC.
               </div>
             )}
+            {screen.isControllingRemote && screen.remoteHelperTrusted === false && (
+              <div className="video-play-overlay" aria-hidden="true">
+                L&apos;helper sul PC che condivide è attivo ma <b>senza permesso
+                Accessibilità</b>: macOS sta scartando i click, per questo il mouse
+                non si muove. Sul PC che condivide: Impostazioni di Sistema →
+                Privacy e Sicurezza → Accessibilità, abilita il Terminale che ha
+                avviato NODO e riavvia il server.
+              </div>
+            )}
+            {screen.isControllingRemote && screen.lastInputInfo && (
+              <span className="video-tag" style={{ top: "auto", bottom: "10px", fontFamily: "ui-monospace, Menlo, monospace" }}>
+                ultimo invio: {screen.lastInputInfo.replace("input ", "")}
+              </span>
+            )}
             {screen.isControllingRemote && screen.remoteHelperUp === false && (
               <div className="video-play-overlay" aria-hidden="true">
                 L&apos;altro PC non ha l&apos;helper nativo attivo: vedi lo schermo ma non lo
