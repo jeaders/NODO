@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EXPECTED_HELPER_VERSION, apiFetch, storedToken } from "@/lib/client/api";
 import { isHttpUrl, playRealBeep } from "@/lib/client/format";
 import type {
@@ -93,6 +93,18 @@ export function useScreenShare({
   const [nativeHelperUp, setNativeHelperUp] = useState<boolean | null>(null);
   const [nativeHelperTrusted, setNativeHelperTrusted] = useState<boolean | null>(null);
   const [screenError, setScreenError] = useState<string | null>(null);
+  /**
+   * Questo browser può trasmettere il proprio schermo? Solo desktop con
+   * getDisplayMedia (Chrome/Edge/Firefox/Safari recenti). Chrome Android e
+   * Safari iOS non espongono l'API a nessuna pagina: lì i pulsanti
+   * "Condividi il mio schermo" non vengono mostrati proprio, invece di
+   * far toccare un pulsante che finisce in un errore.
+   */
+  const canShareScreen = useSyncExternalStore(
+    () => () => {},
+    () => Boolean(navigator.mediaDevices?.getDisplayMedia),
+    () => false,
+  );
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -734,33 +746,20 @@ export function useScreenShare({
         );
         return;
       }
-      // Piattaforma per messaggi giusti: lo userAgent di iPhone/iPad contiene
-      // "Mac OS X" e faceva scattare l'avviso macOS anche su iOS.
+      // Lo userAgent di iPhone/iPad contiene "Mac OS X": escludili dal ramo
+      // macOS, altrimenti su iOS usciva l'avviso per i Mac.
       const ua = navigator.userAgent;
-      const isAndroid = /Android/i.test(ua);
       const isIOS = /iPhone|iPad|iPod/i.test(ua);
-      const isMacDesktop =
-        /Macintosh/.test(ua) || (/Mac OS X/.test(ua) && !isIOS && !isAndroid);
+      const isMacDesktop = /Macintosh/.test(ua) || (/Mac OS X/.test(ua) && !isIOS);
       if (!navigator.mediaDevices?.getDisplayMedia) {
         setScreenError(
-          isIOS
-            ? "iPhone/iPad: Safari non espone la cattura dello schermo alle pagine web, quindi da qui non puoi condividere questo schermo. Puoi però guardare e controllare gli altri dispositivi."
-            : isAndroid
-              ? "Chrome su Android non espone la cattura dello schermo alle pagine web (è una limitazione del browser, non un permesso mancante): da questo telefono puoi guardare e controllare gli altri dispositivi, ma non puoi condividere il suo schermo. Per condividere uno schermo usa un computer."
-              : "getDisplayMedia non supportato: usa Chrome, Edge o Firefox desktop recenti.",
+          "Questo browser non può trasmettere lo schermo (serve Chrome, Edge o Firefox desktop recenti).",
         );
         return;
       }
-      // Niente blocco mobile a priori: Android Chrome recente espone
-      // getDisplayMedia con il selettore di sistema; se il browser ce l'ha,
-      // proviamoci — sarà il selettore/permesso a decidere.
       if (isMacDesktop) {
         toastRef.current(
           "macOS: nel selettore scegli l'intero schermo. Se non appare, abilita la Registrazione schermo per il browser.",
-        );
-      } else if (isAndroid) {
-        toastRef.current(
-          "Si apre il selettore di sistema Android: scegli lo schermo intero e conferma la registrazione.",
         );
       }
 
@@ -813,9 +812,7 @@ export function useScreenShare({
 
         if (failure.name === "NotAllowedError") {
           setScreenError(
-            isAndroid
-              ? "Permesso di registrazione negato o annullato: quando Android chiede di registrare/condividere lo schermo, tocca Consenti (o Avvia) e riprova — senza quel consenso Chrome non consegna il video."
-              : isMacDesktop
+            isMacDesktop
                 ? "Permesso negato su macOS: Impostazioni di Sistema > Privacy e Sicurezza > Registrazione Schermo, abilita il browser e riprova."
                 : "Permesso di condivisione schermo negato. Riprova e conferma la selezione.",
           );
@@ -1213,6 +1210,7 @@ export function useScreenShare({
   return {
     // stato
     isScreenSharing,
+    canShareScreen,
     isViewingRemote,
     needsPlay,
     isFullScreen,

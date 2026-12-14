@@ -225,13 +225,21 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
             <Video size={36} />
             <strong>Nessuno schermo attivo in questo momento</strong>
             <span>
-              Clicca su <b>&quot;Condividi Mio Schermo&quot;</b> per trasmettere il desktop di questo
-              PC, oppure chiedi di vedere lo schermo di un altro computer: dovrà accettare.
+              {screen.canShareScreen ? (
+                <>
+                  Clicca su <b>&quot;Condividi Mio Schermo&quot;</b> per trasmettere il desktop di questo
+                  PC, oppure chiedi di vedere lo schermo di un altro computer: dovrà accettare.
+                </>
+              ) : (
+                <>Da questo dispositivo puoi guardare e controllare gli schermi degli altri computer.</>
+              )}
             </span>
             <div className="video-placeholder-actions">
-              <button className="primary-button small" onClick={() => void screen.startScreenShare()}>
-                <Video size={14} /> Condividi Mio Schermo
-              </button>
+              {screen.canShareScreen && (
+                <button className="primary-button small" onClick={() => void screen.startScreenShare()}>
+                  <Video size={14} /> Condividi Mio Schermo
+                </button>
+              )}
               {otherDevice && (
                 <button
                   className="secondary-button small"

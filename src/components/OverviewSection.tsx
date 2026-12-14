@@ -130,17 +130,19 @@ export function OverviewSection({
             <button className="primary-button" onClick={onUploadClick}>
               <UploadCloud size={16} /> Carica File Reale
             </button>
-            <button
-              className="secondary-button"
-              onClick={() =>
-                screen.isScreenSharing
-                  ? screen.stopScreenShare()
-                  : void screen.startScreenShare()
-              }
-            >
-              {screen.isScreenSharing ? <VideoOff size={16} /> : <Video size={16} />}
-              {screen.isScreenSharing ? "Interrompi Schermo" : "Condividi Mio Schermo"}
-            </button>
+            {(screen.canShareScreen || screen.isScreenSharing) && (
+              <button
+                className="secondary-button"
+                onClick={() =>
+                  screen.isScreenSharing
+                    ? screen.stopScreenShare()
+                    : void screen.startScreenShare()
+                }
+              >
+                {screen.isScreenSharing ? <VideoOff size={16} /> : <Video size={16} />}
+                {screen.isScreenSharing ? "Interrompi Schermo" : "Condividi Mio Schermo"}
+              </button>
+            )}
           </div>
         </div>
       </section>
