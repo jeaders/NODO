@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NODO — La tua rete, senza confini",
-  description: "Condividi file e controlla i dispositivi nella tua rete locale.",
+  title: "NODO — Tutti i file in un unico dispositivo. Collega tutti i tuoi PC.",
+  description:
+    "Tutti i file in un unico dispositivo: collega tutti i tuoi PC, condividi file veri e controlla lo schermo remoto con mouse e tastiera reali. Senza cloud, senza account.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

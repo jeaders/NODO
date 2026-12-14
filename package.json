@@ -27,7 +27,8 @@
     "db:migrate": "tsx migrate.ts",
     "db:generate": "drizzle-kit generate",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "bash scripts/smoke-test.sh"
   },
   "dependencies": {
     "dotenv": "17.3.1",
