@@ -195,11 +195,12 @@ export function RemoteScreenCard({ screen, selectedDevice, thisDeviceKey, onDrop
             )}
             {screen.isControllingRemote && screen.remoteHelperTrusted === false && (
               <div className="video-play-overlay" aria-hidden="true">
-                L&apos;helper sul PC che condivide è attivo ma <b>senza permesso
-                Accessibilità</b>: macOS sta scartando i click, per questo il mouse
-                non si muove. Sul PC che condivide: Impostazioni di Sistema →
-                Privacy e Sicurezza → Accessibilità, abilita il Terminale che ha
-                avviato NODO e riavvia il server.
+                L&apos;helper sul PC che condivide risulta <b>senza permesso
+                Accessibilità</b>: se il mouse non si muove, macOS sta scartando
+                gli eventi. Sul PC che condivide: Impostazioni di Sistema →
+                Privacy e Sicurezza → Accessibilità, abilita l&apos;app da cui hai
+                avviato NODO (Terminale, VS Code…). L&apos;avviso sparisce da solo
+                entro pochi secondi dalla concessione.
               </div>
             )}
             {screen.isControllingRemote && screen.lastInputInfo && (

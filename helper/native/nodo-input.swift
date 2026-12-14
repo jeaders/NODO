@@ -76,6 +76,29 @@ func mouseButton(_ index: Int) -> CGMouseButton {
 
 var pressed: Set<Int> = []
 
+// Click count per down/up separati (il viewer manda solo down/up, mai "click"):
+// senza, ogni pressione arriva con clickState 1 e il doppio click non viene
+// mai riconosciuto (l'icona si seleziona ma non si apre).
+var clickCount = 0
+var lastClickDownAt: Date? = nil
+var lastClickPoint: CGPoint = .zero
+var currentClickState: Int64 = 1
+
+func clickStateForDown(at point: CGPoint) -> Int64 {
+    let now = Date()
+    if let last = lastClickDownAt,
+       now.timeIntervalSince(last) < 0.5,
+       hypot(point.x - lastClickPoint.x, point.y - lastClickPoint.y) < 6 {
+        clickCount += 1
+    } else {
+        clickCount = 1
+    }
+    lastClickDownAt = now
+    lastClickPoint = point
+    currentClickState = Int64(min(clickCount, 3))
+    return currentClickState
+}
+
 func postMouse(_ type: CGEventType, _ point: CGPoint, _ button: CGMouseButton, clickState: Int64 = 1) {
     guard let event = CGEvent(
         mouseEventSource: nil,
@@ -83,9 +106,7 @@ func postMouse(_ type: CGEventType, _ point: CGPoint, _ button: CGMouseButton, c
         mouseCursorPosition: point,
         mouseButton: button
     ) else { return }
-    if clickState > 1 {
-        event.setIntegerValueField(.mouseEventClickState, value: clickState)
-    }
+    event.setIntegerValueField(.mouseEventClickState, value: clickState)
     event.post(tap: .cghidEventTap)
 }
 
@@ -135,18 +156,22 @@ func handle(_ dict: [String: Any]) {
     case "mousedown":
         pressed.insert(buttonIndex)
         let downType: CGEventType = buttonIndex == 2 ? .rightMouseDown : (buttonIndex == 1 ? .otherMouseDown : .leftMouseDown)
-        postMouse(downType, p, button)
+        postMouse(downType, p, button, clickState: clickStateForDown(at: p))
+        // Down/up troppo ravvicinati (due HTTP consecutivi) a volte vengono
+        // fusi dal sistema: 20 ms di separazione come un click umano veloce.
+        usleep(20_000)
 
     case "mouseup":
         pressed.remove(buttonIndex)
         let upType: CGEventType = buttonIndex == 2 ? .rightMouseUp : (buttonIndex == 1 ? .otherMouseUp : .leftMouseUp)
-        postMouse(upType, p, button)
+        postMouse(upType, p, button, clickState: currentClickState)
 
     case "click":
         let downType: CGEventType = buttonIndex == 2 ? .rightMouseDown : (buttonIndex == 1 ? .otherMouseDown : .leftMouseDown)
         let upType: CGEventType = buttonIndex == 2 ? .rightMouseUp : (buttonIndex == 1 ? .otherMouseUp : .leftMouseUp)
-        postMouse(downType, p, button)
-        postMouse(upType, p, button)
+        postMouse(downType, p, button, clickState: 1)
+        usleep(20_000)
+        postMouse(upType, p, button, clickState: 1)
 
     case "dblclick":
         let downType: CGEventType = buttonIndex == 2 ? .rightMouseDown : .leftMouseDown

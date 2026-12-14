@@ -572,13 +572,16 @@ export function useScreenShare({
     [getPeer, sendSignal, handleChannelMessage, setActiveRemote],
   );
 
-  // L'helper può essere avviato dopo la pagina (o riavviato): senza un nuovo
-  // controllo restava "down" per sempre e il controllo restava alla pagina.
+  // L'helper può partire dopo la pagina (o i permessi macOS arrivare dopo
+  // l'avvio): ricontrolla finché non è attivo E attendibile. Prima il polling
+  // si fermava a "helper up" e lo stato trusted restava quello del primo
+  // controllo — l'avviso "senza Accessibilità" usciva per sempre anche dopo
+  // aver concesso il permesso, mentre i click nel frattempo funzionavano.
   useEffect(() => {
-    if (nativeHelperUp === true) return;
+    if (nativeHelperUp === true && nativeHelperTrusted !== false) return;
     const timer = window.setInterval(() => void checkNativeHelper(true), 10_000);
     return () => window.clearInterval(timer);
-  }, [checkNativeHelper, nativeHelperUp]);
+  }, [checkNativeHelper, nativeHelperUp, nativeHelperTrusted]);
 
   /**
    * Ferma SOLO la mia condivisione (quello che gli altri vedono di me).
@@ -743,7 +746,7 @@ export function useScreenShare({
           isIOS
             ? "iPhone/iPad: Safari non espone la cattura dello schermo alle pagine web, quindi da qui non puoi condividere questo schermo. Puoi però guardare e controllare gli altri dispositivi."
             : isAndroid
-              ? "Questo browser Android non espone la cattura dello schermo (servono Chrome recente): aggiorna Chrome e riprova. Se continua, questo browser non può condividere lo schermo."
+              ? "Chrome su Android non espone la cattura dello schermo alle pagine web (è una limitazione del browser, non un permesso mancante): da questo telefono puoi guardare e controllare gli altri dispositivi, ma non puoi condividere il suo schermo. Per condividere uno schermo usa un computer."
               : "getDisplayMedia non supportato: usa Chrome, Edge o Firefox desktop recenti.",
         );
         return;
