@@ -12,8 +12,9 @@
     "url": "https://alexmirici.netlify.app"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "tsx https-proxy.ts --dev",
     "dev:https": "tsx https-proxy.ts --dev",
+    "dev:http": "next dev",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "start:https": "tsx https-proxy.ts",

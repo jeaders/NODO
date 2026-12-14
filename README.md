@@ -111,9 +111,18 @@ Per fermare tutto: `npm run server:stop`.
 In sviluppo, con hot reload:
 
 ```bash
-npm run dev          # http://localhost:3000
-npm run dev:https    # https://localhost:3443 (proxy HTTPS, serve per la condivisione schermo)
+npm run dev          # hot reload dietro proxy HTTPS: https://localhost:3443 E https://IP:3443 (telefono incluso)
+npm run dev:http     # SOLO per sviluppo in locale: Next in HTTP su localhost:3000, niente HTTPS/LAN
 ```
+
+> `npm run dev` e `npm run server` sono gli unici due modi per servire NODO
+> sulla rete: entrambi accendono il proxy HTTPS (3443) e il certificato si
+> aggiorna da solo se cambia l'IP della macchina. `dev:http` invece è solo
+> per sbirciare l'app sul PC stesso: da telefono non risponde.
+> Dietro `npm run server`/`server:stop` ci sono `start-server.sh` e
+> `stop-server.sh`: sono loro ad avviare proxy, app, certificato e helper
+> (doppio clic su un file `.sh` in Finder lo apre in editor: si lanciano da
+> terminale con `npm run server`, oppure direttamente `./start-server.sh`).
 
 > La condivisione dello schermo richiede un **contesto sicuro**: `localhost` oppure HTTPS.
 > Da un altro PC apri sempre l'URL `https://…` e accetta l'avviso del certificato la prima volta
@@ -297,8 +306,9 @@ curl -H "X-Nodo-Token: $TOKEN" -o scaricato.zip https://localhost:3443/api/files
 |---|---|
 | `npm run server` | avvio completo: dipendenze, build, certificato, HTTPS, browser |
 | `npm run server:stop` | arresta il server avviato da `npm run server` |
-| `npm run dev` | dev server HTTP su `localhost:3000` |
-| `npm run dev:https` | dev server dietro proxy HTTPS |
+| `npm run dev` | dev server con hot reload dietro proxy HTTPS (3443, LAN inclusa) |
+| `npm run dev:https` | alias di `npm run dev` |
+| `npm run dev:http` | solo sviluppo locale: Next in HTTP su `localhost:3000` (niente HTTPS, niente telefono) |
 | `npm run build` / `npm start` | build e avvio di produzione (Next solo su loopback) |
 | `npm run db:migrate` | schema, indici, backfill blob → disco (idempotente) |
 | `npm run db:generate` | nuova migrazione SQL in `drizzle/` dallo schema |
@@ -403,8 +413,9 @@ riavvia: la CA resta la stessa e non va reinstallata.
 
 **Da telefono non si apre, o resta alla schermata di accoppiamento.**
 Quattro controlli, in ordine: (1) il telefono deve essere sulla **stessa Wi-Fi** del PC
-server, non in 4G/5G; (2) il server deve essere avviato con `npm run server` — con
-`npm run dev` la 3443 non esiste e dal telefono quella porta è vuota; (3) l'indirizzo
+server, non in 4G/5G; (2) il server deve essere avviato con `npm run server` oppure
+`npm run dev` (entrambi HTTPS sulla 3443) — il vecchio `npm run dev:http` in HTTP
+locale non risponde dal telefono; (3) l'indirizzo
 completo è `https://IP:3443`, e alla prima visita il browser mostra l'avviso sul
 certificato: `Avanzate → Procedi` fa entrare subito, oppure installa la CA (la pagina
 `http://IP:3000/ca` ha le istruzioni anche per Android e iPhone); (4) serve il **link
@@ -412,10 +423,10 @@ con token** dal pulsante *Condividi URL*: aprendo l'indirizzo nudo, il telefono 
 alla schermata di accoppiamento perché non ha il token. Se hai cambiato rete o IP,
 il certificato si rigenera da solo al prossimo avvio del server.
 
-**`https://IP:3443` non risponde, ma `localhost:3000` funziona.**
-Stai usando il dev server (`npm run dev`): serve l'app solo in HTTP e **non** accende il
-proxy HTTPS, quindi sulla 3443 non ascolta nessuno. Fermalo (`Ctrl+C`) e avvia
-`npm run server`; per sviluppare con HTTPS c'è `npm run dev:https`.
+**`https://IP:3443` non risponde, ma l'app in locale funziona.**
+Stai usando `npm run dev:http` (Next in HTTP solo per il PC stesso): la 3443 non
+esiste e dal telefono quella porta è vuota. Fermalo (`Ctrl+C`) e avvia
+`npm run server` (produzione) oppure `npm run dev` (hot reload, stesso HTTPS).
 Se è la 3000 a essere occupata da un altro processo, il server parte lo stesso e avvisa
 «salto il redirect su 3000»: l'app resta su `https://IP:3443`. Se invece è la 3443 a essere
 occupata, il server si ferma e lo dice, perché senza quella porta non c'è nessun NODO.

@@ -2,6 +2,7 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { spawn, spawnSync } from "node:child_process";
+import { X509Certificate } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
@@ -19,9 +20,26 @@ const PROXY_HOST = "0.0.0.0";
 const CERT_FILE = join(process.cwd(), "localhost-cert.pem");
 const KEY_FILE = join(process.cwd(), "localhost-key.pem");
 
+/** True se il certificato contiene TUTTI gli IPv4 attuali della macchina nei SAN.
+ *  Con IP cambiato (DHCP/rete diversa) il telefono vede un certificato per un
+ *  altro indirizzo e rifiuta la connessione: meglio rigenerare subito
+ *  (la CA resta la stessa, le installazioni sui dispositivi continuano a valere). */
+function certHasCurrentIps(): boolean {
+  try {
+    const san = new X509Certificate(readFileSync(CERT_FILE)).subjectAltName ?? "";
+    const ips = Object.values(os.networkInterfaces())
+      .flatMap((list) => list ?? [])
+      .filter((info) => info.family === "IPv4" && !info.internal)
+      .map((info) => info.address);
+    return ips.length > 0 && ips.every((ip) => san.includes(`IP Address:${ip}`));
+  } catch {
+    return false;
+  }
+}
+
 function ensureCertificates(): void {
-  if (existsSync(CERT_FILE) && existsSync(KEY_FILE)) return;
-  console.log("[NODO] Certificato TLS assente: lo genero ora...");
+  if (existsSync(CERT_FILE) && existsSync(KEY_FILE) && certHasCurrentIps()) return;
+  console.log("[NODO] Certificato TLS assente o con IP non aggiornati: lo (ri)genero ora...");
   const result = spawnSync("bash", [join(process.cwd(), "scripts", "gen-cert.sh")], {
     stdio: "inherit",
   });
