@@ -196,6 +196,25 @@ function caInstructionsPage(host: string): string {
     <p>Firefox usa un archivio suo: <b>Impostazioni → Privacy e sicurezza → Certificati →
        Autorità → Importa</b> e scegli il file scaricato.</p>
   </section>
+  <section>
+    <h2>Telefono (Android / iPhone)</h2>
+    <ol>
+      <li>Assicurati che il telefono sia sulla <b>stessa Wi-Fi</b> del computer con NODO
+          (non con i dati mobili) e che NODO sia avviato con <code>npm run server</code>.</li>
+    </ol>
+    <p><b>Android:</b> scarica il file qui sopra, poi <b>Impostazioni → Sicurezza →
+       Installa certificato → Certificato CA</b>: scegli <code>nodo-ca.crt</code> e conferma.
+       In alternativa, la prima volta apri l'indirizzo HTTPS e tocca
+       <b>Avanzate → Procedi</b>: entri subito, ma l'avviso torna a ogni visita.</p>
+    <p><b>iPhone/iPad:</b> scarica il file: iOS lo tratta come profilo —
+       <b>Impostazioni → Profilo scaricato → Installa</b>, poi
+       <b>Impostazioni → Generali → Info → Attendibilità certificati</b> e attiva
+       <b>NODO Local CA</b>. In alternativa, alla prima visita tocca
+       <b>Mostra dettagli → visita il sito</b>.</p>
+    <p>E ti serve il <b>link con token</b> (pulsante <i>Condividi URL</i> su un computer
+       già accoppiato): aprendo l'indirizzo nudo il telefono resta alla schermata
+       di accoppiamento.</p>
+  </section>
   <p><a href="${appUrl}">Apri NODO</a> · <small>La CA è pubblica e vale 10 anni;
      la chiave privata resta sul computer del server.</small></p>
 </main></body>

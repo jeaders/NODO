@@ -118,9 +118,9 @@ export function OverviewSection({
             <Zap size={14} /> NODO LAN OPERATIVO
           </span>
           <h2>
-            I tuoi computer,
+            Tutti i file in un unico dispositivo
             <br />
-            <em>nessun dato finto.</em>
+            <em>Collega tutti i tuoi PC.</em>
           </h2>
           <p>
             Apri questa pagina sugli altri computer: appariranno qui. Puoi inviare file reali,

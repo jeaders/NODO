@@ -110,8 +110,33 @@ if [ ! -f "$PROJECT_DIR/.next/BUILD_ID" ]; then
 fi
 
 # --- Certificato TLS ---
-if [ ! -f "$PROJECT_DIR/localhost-cert.pem" ] || [ ! -f "$PROJECT_DIR/localhost-key.pem" ]; then
-    echo "Certificato TLS assente: lo genero..."
+# Rigenera se manca, se sta per scadere, o se uno degli IP attuali della
+# macchina non è nel SAN: con IP cambiato (DHCP) il telefono vedeva un
+# certificato "sbagliato" per il nuovo indirizzo e non entrava. La CA resta
+# la stessa, quindi i dispositivi che l'hanno installata continuano a fidarsi.
+cert_needs_regen() {
+    local cert="$PROJECT_DIR/localhost-cert.pem"
+    [ -f "$cert" ] && [ -f "$PROJECT_DIR/localhost-key.pem" ] || return 0
+    openssl x509 -in "$cert" -noout -checkend $((7 * 86400)) >/dev/null 2>&1 || return 0
+    local san ips ip
+    san="$(openssl x509 -in "$cert" -noout -ext subjectAltName 2>/dev/null \
+        || openssl x509 -in "$cert" -noout -text 2>/dev/null | grep -A1 'Subject Alternative Name' || true)"
+    if [ "$(uname -s)" = "Darwin" ]; then
+        ips="$(ifconfig 2>/dev/null | awk '/inet /{print $2}' | grep -v '^127\.' || true)"
+    else
+        ips="$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]}' || true)"
+        [ -z "$ips" ] && ips="$(hostname -I 2>/dev/null || true)"
+    fi
+    for ip in $ips; do
+        case "$san" in
+            *"$ip"*) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+if cert_needs_regen; then
+    echo "Certificato TLS assente, in scadenza o con IP non aggiornati: lo (ri)genero..."
     "$PROJECT_DIR/scripts/gen-cert.sh" || { echo "ERRORE: generazione certificato fallita."; exit 1; }
 fi
 

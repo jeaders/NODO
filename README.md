@@ -6,9 +6,9 @@
 ![PostgreSQL 14+](docs/badges/postgresql.svg)
 ![WebRTC](docs/badges/webrtc.svg)
 
-**NODO** trasforma i computer della tua rete locale in un unico workspace: trascini un file
-dal PC e lo trovi sull'altro, vedi lo schermo remoto, muovi il mouse vero, mandi un link
-da aprire. Tutto in casa tua, senza cloud e senza account.
+**NODO** — Tutti i file in un unico dispositivo: collega tutti i tuoi PC e lavoraci come
+fossero uno solo. Trascini un file dal PC e lo trovi sull'altro, vedi lo schermo remoto,
+muovi il mouse vero, mandi un link da aprire. Tutto in casa tua, senza cloud e senza account.
 
 ![Interfaccia di NODO](docs/screenshot.png)
 
@@ -397,6 +397,17 @@ La CA di NODO non è ancora installata su quel PC: vedi
 [Porte, redirect e certificato](#porte-redirect-e-certificato). Nel frattempo puoi accettare
 l'avviso (`Avanzate → Procedi`). Se hai cambiato rete o IP, rigenera con `npm run cert` e
 riavvia: la CA resta la stessa e non va reinstallata.
+
+**Da telefono non si apre, o resta alla schermata di accoppiamento.**
+Quattro controlli, in ordine: (1) il telefono deve essere sulla **stessa Wi-Fi** del PC
+server, non in 4G/5G; (2) il server deve essere avviato con `npm run server` — con
+`npm run dev` la 3443 non esiste e dal telefono quella porta è vuota; (3) l'indirizzo
+completo è `https://IP:3443`, e alla prima visita il browser mostra l'avviso sul
+certificato: `Avanzate → Procedi` fa entrare subito, oppure installa la CA (la pagina
+`http://IP:3000/ca` ha le istruzioni anche per Android e iPhone); (4) serve il **link
+con token** dal pulsante *Condividi URL*: aprendo l'indirizzo nudo, il telefono resta
+alla schermata di accoppiamento perché non ha il token. Se hai cambiato rete o IP,
+il certificato si rigenera da solo al prossimo avvio del server.
 
 **`https://IP:3443` non risponde, ma `localhost:3000` funziona.**
 Stai usando il dev server (`npm run dev`): serve l'app solo in HTTP e **non** accende il
