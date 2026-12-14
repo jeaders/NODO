@@ -90,6 +90,15 @@ if [ -n "$TOKEN" ]; then
         bash -c "curl -sk --max-time 3 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{\"token\":\"$TOKEN\"}' 'https://$LAN_IP:$HTTPS_PORT/api/pairing' | grep -q '^200$'"
     check "API senza credenziali rifiutata (401)" \
         bash -c "[ \"\$(curl -sk --max-time 3 -o /dev/null -w '%{http_code}' 'https://$LAN_IP:$HTTPS_PORT/api/devices')\" = '401' ]"
+    # Adozione token da file a server acceso: scrivo un token diverso nel
+    # file, il pairing deve accettarlo senza riavvio; poi ripristino subito.
+    SMOKE_TOKEN="smoke-token-adoption-0000000001"
+    cp data/nodo-token /tmp/nodo-smoke-token.bak 2>/dev/null || true
+    printf '%s' "$SMOKE_TOKEN" > data/nodo-token
+    ADOPT_CODE="$(curl -sk --max-time 3 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"token\":\"$SMOKE_TOKEN\"}" "https://$LAN_IP:$HTTPS_PORT/api/pairing" 2>/dev/null || true)"
+    [ -f /tmp/nodo-smoke-token.bak ] && cp /tmp/nodo-smoke-token.bak data/nodo-token
+    check "Token cambiato su file a server acceso viene adottato (pairing $ADOPT_CODE)" \
+        test "$ADOPT_CODE" = "200"
     check "Heartbeat crea un dispositivo e lo si cancella" \
         bash -c "curl -sk --max-time 3 -H 'X-Nodo-Token: $TOKEN' -H 'Content-Type: application/json' \
             -d '{\"deviceKey\":\"$TEST_DEVICE_KEY\",\"name\":\"Smoke test\",\"platform\":\"Test\"}' \

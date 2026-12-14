@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DATA_DIR = join(process.cwd(), "data");
@@ -13,18 +13,33 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 // processo; una variabile normale darebbe due cache diverse e, a file
 // cancellato, una genererebbe un token nuovo mentre l'altra crede al vecchio.
 const TOKEN_CACHE_KEY = Symbol.for("nodo.appToken");
-type TokenGlobal = { [TOKEN_CACHE_KEY]?: string | null };
+type TokenGlobal = { [TOKEN_CACHE_KEY]?: string | null; __nodoTokenFileMtime?: number };
 function readCachedToken(): string | null {
   return (globalThis as TokenGlobal)[TOKEN_CACHE_KEY] ?? null;
 }
 function writeCachedToken(token: string | null): void {
   (globalThis as TokenGlobal)[TOKEN_CACHE_KEY] = token;
 }
+function readTokenFileMtime(): number {
+  try {
+    return (globalThis as TokenGlobal).__nodoTokenFileMtime ?? -1;
+  } catch {
+    return -1;
+  }
+}
+function writeTokenFileMtime(): void {
+  try {
+    (globalThis as TokenGlobal).__nodoTokenFileMtime = statSync(TOKEN_FILE).mtimeMs;
+  } catch {
+    (globalThis as TokenGlobal).__nodoTokenFileMtime = -1;
+  }
+}
 
 function persistToken(token: string): void {
   try {
     mkdirSync(DATA_DIR, { recursive: true });
     writeFileSync(TOKEN_FILE, `${token}\n`, { mode: 0o600 });
+    writeTokenFileMtime();
   } catch (error) {
     console.warn("[NODO] Impossibile salvare il token su disco:", error);
   }
@@ -58,6 +73,25 @@ export function getAppToken(): string {
     if (!existsSync(TOKEN_FILE)) {
       persistToken(cachedToken);
       console.log("[NODO] File token ripristinato da quello in memoria (stesso token).");
+      return cachedToken;
+    }
+    // Il file è la fonte autorevole: se qualcuno lo cambia a server acceso
+    // (rotazione manuale, altro processo), adotta il nuovo token alla
+    // richiesta successiva invece di tenere in memoria quello vecchio —
+    // era il caso "file giusto ma server dice token sbagliato".
+    try {
+      const mtime = statSync(TOKEN_FILE).mtimeMs;
+      if (mtime !== readTokenFileMtime()) {
+        const stored = readFileSync(TOKEN_FILE, "utf8").trim();
+        writeTokenFileMtime();
+        if (stored.length >= MIN_TOKEN_LENGTH && stored !== cachedToken) {
+          writeCachedToken(stored);
+          console.log("[NODO] Token aggiornato dal file su disco.");
+          return stored;
+        }
+      }
+    } catch {
+      // file illeggibile in questo istante: vale la cache
     }
     return cachedToken;
   }
@@ -67,6 +101,7 @@ export function getAppToken(): string {
       const stored = readFileSync(TOKEN_FILE, "utf8").trim();
       if (stored.length >= MIN_TOKEN_LENGTH) {
         writeCachedToken(stored);
+        writeTokenFileMtime();
         return stored;
       }
     }
